@@ -1,12 +1,15 @@
 package com.shieldguard.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Stop
@@ -23,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shieldguard.app.R
@@ -44,8 +48,10 @@ fun ScanCTA(
     ) {
         if (isScanning) {
             Card(
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
                 ),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -53,7 +59,7 @@ fun ScanCTA(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     val phaseLabel = when (progress.phase) {
                         SmartScanPhase.SCANNING_APPS -> stringResource(R.string.dashboard_scanning_apps)
@@ -74,6 +80,7 @@ fun ScanCTA(
                         Text(
                             text = "${(progress.progress * 100f).roundToInt().coerceIn(0, 100)}%",
                             style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -95,6 +102,7 @@ fun ScanCTA(
 
                     FilledTonalButton(
                         onClick = onCancelScan,
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -110,14 +118,16 @@ fun ScanCTA(
         } else {
             Button(
                 onClick = onStartScan,
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(vertical = 14.dp, horizontal = 20.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(imageVector = Icons.Rounded.Radar, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = stringResource(R.string.dashboard_smart_scan),
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(vertical = 4.dp),
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }
