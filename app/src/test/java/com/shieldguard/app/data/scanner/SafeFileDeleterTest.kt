@@ -27,7 +27,9 @@ class SafeFileDeleterTest {
         val protectedDir = File(root, "DCIM").apply { mkdirs() }
 
         val deleter = SafeFileDeleter(
-            mediaScanNotifier = MediaScanNotifier { },
+            mediaScanNotifier = object : MediaScanNotifier {
+                override fun notifyDeletedPaths(paths: List<String>) {}
+            },
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
 
@@ -71,7 +73,9 @@ class SafeFileDeleterTest {
         val traversalPath = File(root, "../outside.tmp").absolutePath
 
         val deleter = SafeFileDeleter(
-            mediaScanNotifier = MediaScanNotifier { },
+            mediaScanNotifier = object : MediaScanNotifier {
+                override fun notifyDeletedPaths(paths: List<String>) {}
+            },
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
 
@@ -86,5 +90,52 @@ class SafeFileDeleterTest {
         assertTrue(outsideFile.exists())
         assertEquals(0, report.deletedCount)
         assertEquals(listOf(traversalPath), report.failedItems)
+    }
+
+    @Test
+    fun `deletes junk files under Android media while blocking Android data and obb`() = runTest {
+        val root = tempFolder.newFolder("storage_root_android")
+        val mediaFile = File(root, "Android/media/com.app.example/old.apk").apply {
+            parentFile?.mkdirs()
+            writeText("apkdata")
+        }
+        val mediaPkgDir = File(root, "Android/media/com.app.example")
+        val dataFile = File(root, "Android/data/com.app.example/cache.tmp").apply {
+            parentFile?.mkdirs()
+            writeText("data")
+        }
+        val obbFile = File(root, "Android/obb/com.app.example/patch.bak").apply {
+            parentFile?.mkdirs()
+            writeText("obb")
+        }
+
+        val deleter = SafeFileDeleter(
+            mediaScanNotifier = object : MediaScanNotifier {
+                override fun notifyDeletedPaths(paths: List<String>) {}
+            },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        val items = listOf(
+            JunkItem(mediaFile.absolutePath, mediaFile.name, JunkCategory.OBSOLETE_APKS, 7L, 0L),
+            JunkItem(mediaPkgDir.absolutePath, mediaPkgDir.name, JunkCategory.EMPTY_FOLDERS, 0L, 0L),
+            JunkItem(dataFile.absolutePath, dataFile.name, JunkCategory.TEMP_LOG_BACKUP, 4L, 0L),
+            JunkItem(obbFile.absolutePath, obbFile.name, JunkCategory.TEMP_LOG_BACKUP, 3L, 0L),
+        )
+        val allowed = items.map { it.path }.toSet()
+
+        val report = deleter.delete(
+            storageRoot = root,
+            itemsToDelete = items,
+            allowedScannedPaths = allowed,
+        )
+
+        assertFalse(mediaFile.exists())
+        assertTrue(mediaPkgDir.exists())
+        assertTrue(dataFile.exists())
+        assertTrue(obbFile.exists())
+        assertEquals(1, report.deletedCount)
+        assertEquals(7L, report.freedBytes)
+        assertEquals(3, report.failedItems.size)
     }
 }
