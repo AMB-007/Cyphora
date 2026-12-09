@@ -14,9 +14,9 @@
                 android:startX="30"
                 android:startY="22"
                 android:type="linear">
-                <item android:color="#FF00F5C4" android:offset="0" />
-                <item android:color="#FF06B6D4" android:offset="0.5" />
-                <item android:color="#FF3B82F6" android:offset="1" />
+                <item android:color="#FF818CF8" android:offset="0" />
+                <item android:color="#FF22D3EE" android:offset="0.55" />
+                <item android:color="#FF34D399" android:offset="1" />
             </gradient>
         </aapt:attr>
     </path>
@@ -30,8 +30,8 @@
                 android:startX="54"
                 android:startY="25"
                 android:type="linear">
-                <item android:color="#FF0B1324" android:offset="0" />
-                <item android:color="#FF12233E" android:offset="1" />
+                <item android:color="#FF090E21" android:offset="0" />
+                <item android:color="#FF152044" android:offset="1" />
             </gradient>
         </aapt:attr>
     </path>
@@ -55,15 +55,15 @@
                 android:startX="40"
                 android:startY="40"
                 android:type="linear">
-                <item android:color="#FF5EEAD4" android:offset="0" />
-                <item android:color="#FF00E5B4" android:offset="0.6" />
-                <item android:color="#FF38BDF8" android:offset="1" />
+                <item android:color="#FFA5B4FC" android:offset="0" />
+                <item android:color="#FF22D3EE" android:offset="0.55" />
+                <item android:color="#FF34D399" android:offset="1" />
             </gradient>
         </aapt:attr>
     </path>
 
     <!-- Center security core diamond -->
     <path
-        android:fillColor="#FFA7F3D0"
+        android:fillColor="#FF67E8F9"
         android:pathData="M55,49 L60,54 L55,59 L50,54 Z" />
 </vector>
