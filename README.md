@@ -8,7 +8,7 @@
 [![MinSDK](https://img.shields.io/badge/Min%20SDK-26%20(Android%208.0)-006B5E?style=for-the-badge)](https://developer.android.com/tools/releases/platforms)
 [![TargetSDK](https://img.shields.io/badge/Target%20SDK-35%20(Android%2015)-0F766E?style=for-the-badge)](https://developer.android.com/tools/releases/platforms)
 [![Privacy](https://img.shields.io/badge/Network-100%25%20Offline%20(No%20INTERNET)-15803D?style=for-the-badge&logo=shield&logoColor=white)](#-zero-network-privacy)
-[![Tests](https://img.shields.io/badge/Unit%20Tests-21%20Passing-2563EB?style=for-the-badge&logo=junit5&logoColor=white)](#-verification--testing)
+[![Tests](https://img.shields.io/badge/Unit%20Tests-24%20Passing-2563EB?style=for-the-badge&logo=junit5&logoColor=white)](#-verification--testing)
 [![Lint](https://img.shields.io/badge/Android%20Lint-0%20Errors-16A34A?style=for-the-badge&logo=checkmarx&logoColor=white)](#-verification--testing)
 
 <p>
@@ -27,8 +27,8 @@ Modern Android devices accumulate sideloaded APKs, hidden background utilities r
 
 - **Security Health Dashboard**: Displays an animated 0–100 health score gauge backed by a transparent, deterministic penalty model and launches sequential **Smart Scans** across installed apps and shared storage.
 - **On-Device Malware & Heuristic Scanner**: Computes streaming SHA-256 digests over base and split APKs (`Semaphore(4)` bounded parallelism) and evaluates sideloading, hidden launcher icons, active Device Admins, and dangerous Accessibility + Overlay + SMS permission combinations.
-- **Safe Storage & Junk Cleaner**: Walks `/storage/emulated/0` iteratively (never following symlinks, skipping `/Android/data` and `/Android/obb`), categorizes reclaimable junk across 4 categories, and enforces strict canonical-path safety checks before deletion.
-- **App Cache Inspector**: Queries `StorageStatsManager` via Usage Access to rank apps by cache size and open each app's system App Info screen honestly without misleading auto-clear claims.
+- **Safe Storage & Junk Cleaner**: Walks `/storage/emulated/0` iteratively (never following symlinks, skipping `/Android/data` and `/Android/obb`), categorizes reclaimable junk across 4 categories, and enforces strict canonical-path safety checks + MediaStore fallback deletion across user-accessible directories including `/Android/media`.
+- **One-Click App Cache Cleaner**: Queries `StorageStatsManager` via Usage Access to rank apps by cache size and provides **One-Click Bulk Cache Clearing** via Cyphora's opt-in `CacheCleanerAccessibilityService` (plus `ACTION_CLEAR_APP_CACHE` system shortcut when available and single-tap App Info links).
 - **Permission Auditor**: Ranks non-system apps by granted sensitive permissions (Camera, Mic, Location, SMS, Contacts, Call Log, Overlay, Accessibility) with filter chips persisted across process death.
 - **Real-Time & Scheduled Protection**: Hosts a `specialUse` foreground service dynamically listening to `ACTION_PACKAGE_ADDED` and runs battery-aware periodic background scans via WorkManager.
 
@@ -103,7 +103,7 @@ Modern Android devices accumulate sideloaded APKs, hidden background utilities r
   - Deletes **only** paths originating from the latest scan result.
   - Canonicalizes paths, verifies strict containment inside external storage root, and blocks symlinks and protected directories.
   - Deletes files first, then empty folders bottom-up; reports per-item failures cleanly in `DeleteReport` and notifies `MediaStore` via `MediaScannerConnection.scanFile`.
-- **App Cache Inspector (`CacheStatsProvider`)**: Requires Usage Access (`OPSTR_GET_USAGE_STATS`) with disclosure dialog; queries `StorageStatsManager.queryStatsForPackage` and links each row directly to system App Info.
+- **App Cache Inspector & One-Click Clear (`CacheStatsProvider`, `CacheCleanerCoordinator`, `CacheCleanerAccessibilityService`)**: Requires Usage Access (`OPSTR_GET_USAGE_STATS`) with disclosure dialog; queries `StorageStatsManager.queryStatsForPackage` and lets users select apps and run automated **One-Click Cache Clearing** (`Storage & cache -> Clear cache` via user-enabled Accessibility Assistant, strictly rejecting `Clear data`/`Clear storage` buttons) with live progress and measured freed MB.
 
 ### 4. ⚡ Real-Time & Scheduled Protection
 - **Foreground Protection Service (`ProtectionService`)**: Uses `foregroundServiceType="specialUse"` with `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` and dynamically registers `PackageAddedReceiver` (`ACTION_PACKAGE_ADDED` + `package:` scheme), handing off new/version-changed packages to `@HiltWorker` `SinglePackageScanWorker` with **Uninstall** and **Whitelist** notification actions.
@@ -157,7 +157,7 @@ adb install -r Cyphora.apk
    ```bash
    ./gradlew assembleDebug
    ```
-3. Run all unit tests (`21` tests across 7 suites):
+3. Run all unit tests (`24` tests across 8 suites):
    ```bash
    ./gradlew testDebugUnitTest
    ```
@@ -177,13 +177,14 @@ adb install -r Cyphora.apk
 - **`./gradlew assembleDebug`**: Passed (`Cyphora.apk` generated in project root).
 - **`./gradlew assembleRelease`**: Passed (verified R8 full shrinking, `proguard-rules.pro`, and `lintVitalRelease`).
 - **`./gradlew lintDebug`**: Passed with **0 errors**.
-- **`./gradlew testDebugUnitTest`**: **21 / 21 unit tests passed**:
+- **`./gradlew testDebugUnitTest`**: **24 / 24 unit tests passed**:
   - `CalculateHealthScoreUseCaseTest` (5 tests) — score penalties, whitelist exclusion, linear junk scaling, 7-day staleness, clamping
   - `AppThreatEvaluatorTest` (5 tests) — known hash match, Accessibility+Overlay/SMS combos (enabled vs disabled), device admin, hidden icon heuristics, system/self/whitelist exclusions
   - `HashCalculatorTest` (4 tests) — empty vector, EICAR vector, >8 KB streaming, base + split APKs
+  - `SafeFileDeleterTest` (3 tests) — latest-scan allowlist, traversal guard, `/Android/media` cleanup vs `/Android/data` & `/Android/obb` protection, bottom-up removal
   - `AppDatabaseDaoTest` (2 tests, Robolectric SDK 35) — in-memory Room `WhitelistDao` & `ScanHistoryDao`
   - `JunkCategorizerTest` (2 tests) — APK statuses, `.tmp`/`.log`/`.bak`, `.thumbnails`, bottom-up empty folder rules
-  - `SafeFileDeleterTest` (2 tests) — latest-scan allowlist, traversal guard, protected folders, bottom-up removal
+  - `CacheCleanerCoordinatorTest` (2 tests) — safe Clear Cache label matching and rejection of destructive data/storage buttons
   - `ThreatSignatureMatcherTest` (1 test) — `threats.json` parsing & O(1) case-insensitive lookup
 
 ---
@@ -191,6 +192,6 @@ adb install -r Cyphora.apk
 ## ⚠️ Platform Limitations & Disclosures
 
 - **Seed Signature Database**: `app/src/main/assets/threats.json` is an offline **seed signature list** (including the standard documented EICAR test SHA-256 `275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f`), not a commercial threat intelligence feed, and is designed to be swapped or updated cleanly.
-- **Other Apps' Caches**: Modern Android forbids third-party apps from deleting other apps' private cache directories directly; tapping an app in **App Cache Inspector** opens its system **App Info** page.
+- **Other Apps' Caches**: Modern Android forbids third-party apps from deleting other apps' private cache directories via direct filesystem calls; Cyphora supports **One-Click Bulk Clearing** via the optional user-enabled `CacheCleanerAccessibilityService` automating System Settings (`Storage & cache -> Clear cache`), `StorageManager.ACTION_CLEAR_APP_CACHE` where supported, and direct manual App Info links.
 - **Device Administrators**: Android prevents apps from revoking another app's active Device Admin status programmatically; findings open **Security Settings** (`ACTION_SECURITY_SETTINGS`).
 - **Google Play Policy Declarations**: Distributing an APK requesting `QUERY_ALL_PACKAGES` and `MANAGE_EXTERNAL_STORAGE` on Google Play requires permitted-use declarations for Device Security / App Inventory and File Management.
