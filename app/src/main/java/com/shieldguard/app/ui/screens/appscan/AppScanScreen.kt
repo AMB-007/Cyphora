@@ -19,8 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
@@ -29,11 +27,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,15 +45,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shieldguard.app.R
+import com.shieldguard.app.domain.model.Severity
 import com.shieldguard.app.ui.components.AppIconImage
 import com.shieldguard.app.ui.components.FindingCard
 import com.shieldguard.app.ui.components.openAppInfoSettings
 import com.shieldguard.app.ui.components.openDeviceAdminSettings
+import com.shieldguard.app.ui.components.severityAccentColor
 
 @Composable
 fun AppScanScreen(
@@ -67,7 +68,6 @@ fun AppScanScreen(
     val resources = LocalResources.current
 
     var pendingUninstallPkg by rememberSaveable { mutableStateOf<String?>(null) }
-    var showTrustedExpanded by rememberSaveable { mutableStateOf(false) }
 
     val uninstallLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
@@ -100,8 +100,10 @@ fun AppScanScreen(
         item {
             if (state.isScanning) {
                 Card(
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
                     ),
                 ) {
                     Column(
@@ -139,6 +141,7 @@ fun AppScanScreen(
                         }
                         FilledTonalButton(
                             onClick = viewModel::cancelScan,
+                            shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.filledTonalButtonColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer,
                                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -160,7 +163,50 @@ fun AppScanScreen(
                 ) {
                     Icon(imageVector = Icons.Rounded.Security, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = stringResource(R.string.app_scan_start))
+                    Text(
+                        text = stringResource(R.string.app_scan_start),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+
+        if (state.findings.isNotEmpty()) {
+            item {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Severity.entries.forEach { sev ->
+                        val count = state.findings.count { it.severity == sev }
+                        val color = severityAccentColor(sev)
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = color.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, color.copy(alpha = 0.35f)),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = count.toString(),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = color,
+                                )
+                                Text(
+                                    text = sev.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = color,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -168,6 +214,7 @@ fun AppScanScreen(
         state.errorMessage?.let { errorMsg ->
             item {
                 Card(
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                     ),
@@ -212,6 +259,7 @@ fun AppScanScreen(
         } else if (!state.isScanning && state.hasCompletedScan && state.findings.isEmpty()) {
             item {
                 Card(
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                     ),
@@ -253,100 +301,99 @@ fun AppScanScreen(
                 finding = finding,
                 onWhitelist = { viewModel.whitelistPackage(finding) },
                 onUninstall = {
-                    pendingUninstallPkg = finding.packageName
-                    val intent = Intent(
-                        Intent.ACTION_DELETE,
-                        Uri.fromParts("package", finding.packageName, null),
-                    )
-                    uninstallLauncher.launch(intent)
+                    val packageUri = Uri.fromParts("package", finding.packageName, null)
+                    val deleteIntent = Intent(Intent.ACTION_DELETE, packageUri)
+                    val launched = runCatching {
+                        pendingUninstallPkg = finding.packageName
+                        uninstallLauncher.launch(deleteIntent)
+                    }.isSuccess
+                    if (!launched) {
+                        pendingUninstallPkg = null
+                        openAppInfoSettings(context, finding.packageName)
+                        viewModel.notifyActionError(
+                            resources.getString(R.string.app_scan_uninstall_failed, finding.appLabel),
+                        )
+                    }
                 },
                 onOpenAppInfo = { openAppInfoSettings(context, finding.packageName) },
                 onOpenDeviceAdminSettings = { openDeviceAdminSettings(context) },
             )
         }
+    }
+}
 
-        item {
-            OutlinedCard(
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                colors = CardDefaults.outlinedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+@Composable
+fun TrustedAppsScreen(
+    viewModel: AppScanViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        if (state.whitelistedApps.isEmpty()) {
+            item {
+                OutlinedCard(
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    colors = CardDefaults.outlinedCardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_whitelist_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(20.dp),
+                    )
+                }
+            }
+        } else {
+            items(
+                items = state.whitelistedApps,
+                key = { it.packageName },
+            ) { app ->
+                OutlinedCard(
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    colors = CardDefaults.outlinedCardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            text = stringResource(
-                                R.string.app_scan_trusted_header,
-                                state.whitelistedApps.size,
-                            ),
-                            style = MaterialTheme.typography.titleMedium,
+                        AppIconImage(
+                            packageName = app.packageName,
+                            contentDescription = app.label,
+                            size = 36.dp,
                         )
-                        IconButton(onClick = { showTrustedExpanded = !showTrustedExpanded }) {
-                            Icon(
-                                imageVector = if (showTrustedExpanded) {
-                                    Icons.Rounded.ExpandLess
-                                } else {
-                                    Icons.Rounded.ExpandMore
-                                },
-                                contentDescription = null,
-                            )
-                        }
-                    }
-                    if (showTrustedExpanded) {
-                        if (state.whitelistedApps.isEmpty()) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = stringResource(R.string.app_scan_trusted_empty),
+                                text = app.label,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = app.packageName,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    bottom = 16.dp,
-                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                        } else {
-                            state.whitelistedApps.forEach { app ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    AppIconImage(
-                                        packageName = app.packageName,
-                                        contentDescription = app.label,
-                                        size = 32.dp,
-                                    )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = app.label,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            text = app.packageName,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                    TextButton(
-                                        onClick = { viewModel.removeFromWhitelist(app.packageName) },
-                                    ) {
-                                        Text(text = stringResource(R.string.action_remove))
-                                    }
-                                }
-                            }
+                        }
+                        TextButton(
+                            onClick = { viewModel.removeFromWhitelist(app.packageName) },
+                        ) {
+                            Text(text = stringResource(R.string.action_remove))
                         }
                     }
                 }

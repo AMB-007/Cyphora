@@ -1,7 +1,9 @@
 package com.shieldguard.app.ui.screens.dashboard
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,12 +12,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Security
@@ -28,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,20 +41,24 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shieldguard.app.R
 import com.shieldguard.app.domain.model.ScheduledScanInterval
-import com.shieldguard.app.ui.components.FeatureCard
 import com.shieldguard.app.ui.components.HealthGauge
 import com.shieldguard.app.ui.components.ScanCTA
 import com.shieldguard.app.ui.components.formatBytes
 import com.shieldguard.app.ui.components.formatDateTime
+import com.shieldguard.app.ui.theme.StatusPalette
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -56,6 +66,7 @@ fun DashboardScreen(
     isWideScreen: Boolean,
     snackbarHostState: SnackbarHostState,
     onNavigateToAppScan: () -> Unit,
+    onNavigateToOneClickCache: () -> Unit,
     onNavigateToJunkCleaner: () -> Unit,
     onNavigateToPermissionAuditor: () -> Unit,
     onNavigateToScanHistory: () -> Unit,
@@ -64,6 +75,7 @@ fun DashboardScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
+    val isDark = isSystemInDarkTheme()
 
     val cancelledMsg = stringResource(R.string.dashboard_scan_cancelled)
     LaunchedEffect(viewModel) {
@@ -78,7 +90,20 @@ fun DashboardScreen(
         }
     }
 
-    val columns = if (isWideScreen) 4 else 2
+    val statusText = when {
+        state.score == null -> stringResource(R.string.dashboard_never_scanned)
+        state.score!! >= 80 -> stringResource(R.string.dashboard_status_healthy)
+        state.score!! >= 50 -> stringResource(R.string.dashboard_status_attention)
+        else -> stringResource(R.string.dashboard_status_critical)
+    }
+    val statusColor = when {
+        state.score == null -> MaterialTheme.colorScheme.outline
+        state.score!! >= 80 -> if (isDark) StatusPalette.HealthyGreenDark else StatusPalette.HealthyGreen
+        state.score!! >= 50 -> if (isDark) StatusPalette.AttentionAmberDark else StatusPalette.AttentionAmber
+        else -> if (isDark) StatusPalette.CriticalRedDark else StatusPalette.CriticalRed
+    }
+
+    val columns = if (isWideScreen) 2 else 1
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
@@ -87,6 +112,7 @@ fun DashboardScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
+        // Horizontal Hero Security Banner + Smart Scan CTA
         item(span = { GridItemSpan(columns) }) {
             OutlinedCard(
                 shape = RoundedCornerShape(24.dp),
@@ -99,66 +125,83 @@ fun DashboardScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    HealthGauge(score = state.score)
-
-                    state.lastScanTimestamp?.let { ts ->
-                        Text(
-                            text = stringResource(
-                                R.string.dashboard_last_scan_prefix,
-                                formatDateTime(context, ts),
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        HealthGauge(
+                            score = state.score,
+                            diameter = 132.dp,
+                            compact = true,
                         )
-                    }
-
-                    state.healthScoreBreakdown?.let { breakdown ->
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            if (breakdown.threatPenalty > 0) {
-                                AssistChip(
-                                    onClick = onNavigateToAppScan,
-                                    label = {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = statusColor.copy(alpha = 0.15f),
+                                border = BorderStroke(1.dp, statusColor.copy(alpha = 0.45f)),
+                            ) {
+                                Text(
+                                    text = statusText,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = statusColor,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                            Text(
+                                text = state.lastScanTimestamp?.let { ts ->
+                                    stringResource(
+                                        R.string.dashboard_last_scan_prefix,
+                                        formatDateTime(context, ts),
+                                    )
+                                } ?: stringResource(R.string.dashboard_empty_banner_title),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+
+                            state.healthScoreBreakdown?.let { breakdown ->
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    if (breakdown.threatPenalty > 0) {
                                         Text(
                                             text = stringResource(
                                                 R.string.dashboard_penalty_threats,
                                                 breakdown.threatPenalty,
                                             ),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.error,
                                         )
-                                    },
-                                )
-                            }
-                            if (breakdown.junkPenalty > 0) {
-                                AssistChip(
-                                    onClick = onNavigateToJunkCleaner,
-                                    label = {
+                                    }
+                                    if (breakdown.junkPenalty > 0) {
                                         Text(
                                             text = stringResource(
                                                 R.string.dashboard_penalty_junk,
                                                 breakdown.junkPenalty,
                                             ),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.secondary,
                                         )
-                                    },
-                                )
-                            }
-                            if (breakdown.stalenessPenalty > 0) {
-                                AssistChip(
-                                    onClick = {},
-                                    label = {
+                                    }
+                                    if (breakdown.stalenessPenalty > 0) {
                                         Text(
                                             text = stringResource(
                                                 R.string.dashboard_penalty_stale,
                                                 breakdown.stalenessPenalty,
                                             ),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                    },
-                                )
+                                    }
+                                }
                             }
                         }
                     }
@@ -174,7 +217,7 @@ fun DashboardScreen(
                                     imageVector = Icons.Rounded.Shield,
                                     contentDescription = null,
                                     tint = if (state.realTimeProtectionEnabled) {
-                                        MaterialTheme.colorScheme.primary
+                                        MaterialTheme.colorScheme.tertiary
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
@@ -283,22 +326,14 @@ fun DashboardScreen(
             }
         }
 
+        // Structured Spotlight Action Deck
         item {
-            val appSub = if (state.lastScanTimestamp != null) {
-                stringResource(
-                    R.string.dashboard_card_app_scan_sub,
-                    state.lastAppsScanned,
-                    state.lastThreatsFound,
-                )
-            } else {
-                stringResource(R.string.dashboard_card_app_scan_sub_empty)
-            }
-            FeatureCard(
-                title = stringResource(R.string.dashboard_card_app_scan),
-                subtitle = appSub,
-                icon = Icons.Rounded.Security,
-                iconTint = MaterialTheme.colorScheme.primary,
-                onClick = onNavigateToAppScan,
+            SpotlightActionRow(
+                title = stringResource(R.string.dashboard_card_cache),
+                subtitle = stringResource(R.string.dashboard_card_cache_sub),
+                icon = Icons.Rounded.AutoFixHigh,
+                accentColor = MaterialTheme.colorScheme.secondary,
+                onClick = onNavigateToOneClickCache,
             )
         }
 
@@ -311,21 +346,40 @@ fun DashboardScreen(
             } else {
                 stringResource(R.string.dashboard_card_junk_sub_empty)
             }
-            FeatureCard(
+            SpotlightActionRow(
                 title = stringResource(R.string.dashboard_card_junk),
                 subtitle = junkSub,
                 icon = Icons.Rounded.CleaningServices,
-                iconTint = MaterialTheme.colorScheme.secondary,
+                accentColor = MaterialTheme.colorScheme.tertiary,
                 onClick = onNavigateToJunkCleaner,
             )
         }
 
         item {
-            FeatureCard(
+            val appSub = if (state.lastScanTimestamp != null) {
+                stringResource(
+                    R.string.dashboard_card_app_scan_sub,
+                    state.lastAppsScanned,
+                    state.lastThreatsFound,
+                )
+            } else {
+                stringResource(R.string.dashboard_card_app_scan_sub_empty)
+            }
+            SpotlightActionRow(
+                title = stringResource(R.string.dashboard_card_app_scan),
+                subtitle = appSub,
+                icon = Icons.Rounded.Security,
+                accentColor = MaterialTheme.colorScheme.primary,
+                onClick = onNavigateToAppScan,
+            )
+        }
+
+        item {
+            SpotlightActionRow(
                 title = stringResource(R.string.dashboard_card_auditor),
                 subtitle = stringResource(R.string.dashboard_card_auditor_sub),
                 icon = Icons.Rounded.AdminPanelSettings,
-                iconTint = MaterialTheme.colorScheme.tertiary,
+                accentColor = MaterialTheme.colorScheme.secondary,
                 onClick = onNavigateToPermissionAuditor,
             )
         }
@@ -340,12 +394,74 @@ fun DashboardScreen(
                     state.historyCount,
                 )
             }
-            FeatureCard(
+            SpotlightActionRow(
                 title = stringResource(R.string.dashboard_card_history),
                 subtitle = historySub,
                 icon = Icons.Rounded.History,
-                iconTint = MaterialTheme.colorScheme.primary,
+                accentColor = MaterialTheme.colorScheme.primary,
                 onClick = onNavigateToScanHistory,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpotlightActionRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accentColor: Color,
+    onClick: () -> Unit,
+) {
+    OutlinedCard(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = accentColor.copy(alpha = 0.14f),
+                modifier = Modifier.size(44.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shieldguard.app.R
@@ -38,12 +39,14 @@ import kotlin.math.sin
 
 /**
  * Animated 0–100 security health gauge rendered with a multi-ring Compose Canvas arc.
- * Colors shift dynamically across red (<50), amber (50–79), and cyber-mint/green (>=80).
+ * Supports both full and compact hero layouts.
  */
 @Composable
 fun HealthGauge(
     score: Int?,
     modifier: Modifier = Modifier,
+    diameter: Dp = 152.dp,
+    compact: Boolean = false,
 ) {
     val isDark = isSystemInDarkTheme()
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
@@ -86,36 +89,34 @@ fun HealthGauge(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(226.dp)
+            .size(diameter)
             .semantics(mergeDescendants = true) {
                 contentDescription = cdText
             },
     ) {
-        // Subtle radial ambient glow
         Box(
             modifier = Modifier
-                .size(164.dp)
+                .size(diameter * 0.76f)
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            animatedColor.copy(alpha = if (score == null) 0.05f else 0.16f),
+                            animatedColor.copy(alpha = if (score == null) 0.05f else 0.18f),
                             animatedColor.copy(alpha = 0.0f),
                         ),
                     ),
                 ),
         )
 
-        Canvas(modifier = Modifier.size(214.dp)) {
-            val strokePx = 15.dp.toPx()
-            val inset = strokePx / 2f + 10.dp.toPx()
+        Canvas(modifier = Modifier.size(diameter - 8.dp)) {
+            val strokePx = if (compact) 11.dp.toPx() else 14.dp.toPx()
+            val inset = strokePx / 2f + 7.dp.toPx()
             val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
             val topLeft = Offset(inset, inset)
             val strokeStyle = Stroke(width = strokePx, cap = StrokeCap.Round)
 
-            // Outer radial telemetry ticks
             val center = Offset(size.width / 2f, size.height / 2f)
-            val tickOuter = size.width / 2f - 2.dp.toPx()
-            val tickInner = tickOuter - 5.dp.toPx()
+            val tickOuter = size.width / 2f - 1.dp.toPx()
+            val tickInner = tickOuter - 4.dp.toPx()
             for (step in 0..24) {
                 val angleDeg = 150.0 + (240.0 * step / 24.0)
                 val rad = Math.toRadians(angleDeg)
@@ -132,12 +133,11 @@ fun HealthGauge(
                     color = if (lit) animatedColor.copy(alpha = 0.85f) else tickColor,
                     start = start,
                     end = end,
-                    strokeWidth = if (step % 6 == 0) 2.2.dp.toPx() else 1.2.dp.toPx(),
+                    strokeWidth = if (step % 6 == 0) 2.dp.toPx() else 1.dp.toPx(),
                     cap = StrokeCap.Round,
                 )
             }
 
-            // Track arc
             drawArc(
                 color = trackColor,
                 startAngle = 150f,
@@ -148,7 +148,6 @@ fun HealthGauge(
                 style = strokeStyle,
             )
 
-            // Active gradient arc
             if (score != null && animatedFraction > 0f) {
                 val endColor = if (score >= 80) secondaryAccent else animatedColor
                 drawArc(
@@ -169,32 +168,35 @@ fun HealthGauge(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = score?.toString() ?: "--",
-                fontSize = 44.sp,
-                lineHeight = 48.sp,
+                fontSize = if (compact) 34.sp else 42.sp,
+                lineHeight = if (compact) 38.sp else 46.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = animatedColor,
             )
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = animatedColor.copy(alpha = 0.14f),
-            ) {
+            if (!compact) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = animatedColor.copy(alpha = 0.14f),
+                ) {
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = animatedColor,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                }
+            } else {
                 Text(
-                    text = statusText,
+                    text = stringResource(R.string.dashboard_score_label),
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = animatedColor,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(
-                text = stringResource(R.string.dashboard_score_label),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

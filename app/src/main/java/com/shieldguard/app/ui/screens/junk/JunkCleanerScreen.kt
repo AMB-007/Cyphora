@@ -11,6 +11,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,15 +19,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -36,7 +39,6 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -45,7 +47,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -65,6 +66,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
@@ -88,7 +90,6 @@ import com.shieldguard.app.ui.components.openAppInfoSettings
 
 @Composable
 fun JunkCleanerScreen(
-    onOpenAppCacheInspector: () -> Unit,
     viewModel: JunkCleanerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -100,7 +101,7 @@ fun JunkCleanerScreen(
     val expandedCategories = remember {
         mutableStateMapOf(
             JunkCategory.OBSOLETE_APKS to true,
-            JunkCategory.TEMP_LOG_BACKUP to true,
+            JunkCategory.TEMP_LOG_BACKUP to false,
             JunkCategory.EMPTY_FOLDERS to false,
             JunkCategory.THUMBNAILS to false,
         )
@@ -213,66 +214,22 @@ fun JunkCleanerScreen(
         )
     }
 
+    val groupedByCategory = remember(state.items) {
+        JunkCategory.entries.associateWith { cat ->
+            state.items.filter { it.category == cat }
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            item {
-                OutlinedCard(
-                    onClick = onOpenAppCacheInspector,
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)),
-                    colors = CardDefaults.outlinedCardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f),
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Storage,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary,
-                                )
-                            }
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.junk_open_cache_inspector),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = stringResource(R.string.cache_assistant_ready),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.secondary,
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
             if (!state.hasStorageAccess) {
-                item {
+                item(key = "storage_perm") {
                     OutlinedCard(
                         shape = RoundedCornerShape(20.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -329,7 +286,7 @@ fun JunkCleanerScreen(
                     }
                 }
             } else {
-                item {
+                item(key = "scan_cta") {
                     val isScanning = state.scanState is JunkScanState.Scanning
                     if (isScanning) {
                         val scanning = state.scanState as JunkScanState.Scanning
@@ -383,6 +340,7 @@ fun JunkCleanerScreen(
                     } else {
                         Button(
                             onClick = viewModel::startScan,
+                            enabled = !state.isDeleting,
                             shape = RoundedCornerShape(16.dp),
                             contentPadding = PaddingValues(vertical = 13.dp),
                             modifier = Modifier.fillMaxWidth(),
@@ -399,8 +357,50 @@ fun JunkCleanerScreen(
                 }
             }
 
+            if (state.isDeleting) {
+                item(key = "deleting_progress") {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        ),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.junk_deleting_progress, state.selectedCount),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+
+            state.errorMessage?.let { errorMsg ->
+                item(key = "delete_error") {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                        ),
+                    ) {
+                        Text(
+                            text = errorMsg,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
+            }
+
             state.deleteReport?.let { report ->
-                item {
+                item(key = "delete_report") {
                     Card(
                         shape = RoundedCornerShape(18.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
@@ -456,7 +456,7 @@ fun JunkCleanerScreen(
 
             when (val scan = state.scanState) {
                 JunkScanState.Idle -> if (state.hasStorageAccess && state.deleteReport == null) {
-                    item {
+                    item(key = "idle_card") {
                         OutlinedCard(
                             shape = RoundedCornerShape(18.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -485,7 +485,7 @@ fun JunkCleanerScreen(
                 }
 
                 is JunkScanState.Error -> {
-                    item {
+                    item(key = "scan_error") {
                         Card(
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(
@@ -504,7 +504,7 @@ fun JunkCleanerScreen(
 
                 is JunkScanState.Result -> {
                     if (state.items.isEmpty()) {
-                        item {
+                        item(key = "empty_result") {
                             OutlinedCard(
                                 shape = RoundedCornerShape(18.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -531,23 +531,65 @@ fun JunkCleanerScreen(
                             }
                         }
                     } else {
+                        // Visual proportional breakdown bar
+                        item(key = "breakdown_bar") {
+                            val totalBytes = state.items.sumOf { it.sizeBytes }.coerceAtLeast(1L)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(10.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                            ) {
+                                JunkCategory.entries.forEach { cat ->
+                                    val catBytes = groupedByCategory[cat]?.sumOf { it.sizeBytes } ?: 0L
+                                    val weight = (catBytes.toFloat() / totalBytes.toFloat())
+                                    if (weight > 0.01f) {
+                                        val segColor = when (cat) {
+                                            JunkCategory.OBSOLETE_APKS -> MaterialTheme.colorScheme.primary
+                                            JunkCategory.TEMP_LOG_BACKUP -> MaterialTheme.colorScheme.secondary
+                                            JunkCategory.THUMBNAILS -> MaterialTheme.colorScheme.tertiary
+                                            JunkCategory.EMPTY_FOLDERS -> MaterialTheme.colorScheme.outline
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(weight)
+                                                .fillMaxHeight()
+                                                .background(segColor),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Flattened lazy category headers + lazy item rows (zero O(N) layout spikes)
                         JunkCategory.entries.forEach { category ->
-                            val categoryItems = state.items.filter { it.category == category }
+                            val categoryItems = groupedByCategory[category].orEmpty()
                             if (categoryItems.isNotEmpty()) {
-                                item(key = "cat_${category.name}") {
-                                    JunkCategoryCard(
+                                val isExpanded = expandedCategories[category] == true
+                                item(key = "cat_header_${category.name}") {
+                                    JunkCategoryHeaderCard(
                                         category = category,
                                         items = categoryItems,
-                                        expanded = expandedCategories[category] == true,
+                                        expanded = isExpanded,
                                         onToggleExpand = {
-                                            expandedCategories[category] =
-                                                !(expandedCategories[category] ?: false)
+                                            expandedCategories[category] = !isExpanded
                                         },
                                         onToggleCategorySelect = {
                                             viewModel.toggleCategorySelection(category)
                                         },
-                                        onToggleItemSelect = viewModel::toggleItemSelection,
                                     )
+                                }
+                                if (isExpanded) {
+                                    items(
+                                        items = categoryItems,
+                                        key = { "${category.name}_${it.path}" },
+                                    ) { item ->
+                                        JunkItemRow(
+                                            item = item,
+                                            onToggle = { viewModel.toggleItemSelection(item.path) },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -560,35 +602,34 @@ fun JunkCleanerScreen(
 
         if (state.items.isNotEmpty()) {
             Surface(
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 tonalElevation = 4.dp,
             ) {
-                Column {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.junk_selected_summary,
+                            state.selectedCount,
+                            formatBytes(context, state.selectedBytes),
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Button(
+                        onClick = { showConfirmDeleteDialog = true },
+                        enabled = state.selectedCount > 0 && !state.isDeleting,
+                        shape = RoundedCornerShape(14.dp),
                     ) {
-                        Text(
-                            text = stringResource(
-                                R.string.junk_selected_summary,
-                                state.selectedCount,
-                                formatBytes(context, state.selectedBytes),
-                            ),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Button(
-                            onClick = { showConfirmDeleteDialog = true },
-                            enabled = state.selectedCount > 0 && !state.isDeleting,
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            Icon(imageVector = Icons.Rounded.DeleteSweep, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = stringResource(R.string.junk_clean_selected))
-                        }
+                        Icon(imageVector = Icons.Rounded.DeleteSweep, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = stringResource(R.string.junk_clean_selected))
                     }
                 }
             }
@@ -597,13 +638,12 @@ fun JunkCleanerScreen(
 }
 
 @Composable
-private fun JunkCategoryCard(
+private fun JunkCategoryHeaderCard(
     category: JunkCategory,
     items: List<JunkItem>,
     expanded: Boolean,
     onToggleExpand: () -> Unit,
     onToggleCategorySelect: () -> Unit,
-    onToggleItemSelect: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val categoryTitle = when (category) {
@@ -634,127 +674,139 @@ private fun JunkCategoryCard(
     }
 
     OutlinedCard(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.outlinedCardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggleExpand),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onToggleExpand)
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TriStateCheckbox(
+                state = triState,
+                onClick = onToggleCategorySelect,
+            )
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = iconTint.copy(alpha = 0.14f),
+                modifier = Modifier.size(36.dp),
             ) {
-                TriStateCheckbox(
-                    state = triState,
-                    onClick = onToggleCategorySelect,
-                )
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = iconTint.copy(alpha = 0.14f),
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = categoryIcon,
-                            contentDescription = null,
-                            tint = iconTint,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = categoryTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.junk_cat_summary,
-                            items.size,
-                            formatBytes(context, totalBytes),
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(onClick = onToggleExpand) {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        imageVector = categoryIcon,
                         contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = categoryTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.junk_cat_summary,
+                        items.size,
+                        formatBytes(context, totalBytes),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = onToggleExpand) {
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                )
+            }
+        }
+    }
+}
 
-            if (expanded) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                items.forEach { item ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onToggleItemSelect(item.path) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+@Composable
+private fun JunkItemRow(
+    item: JunkItem,
+    onToggle: () -> Unit,
+) {
+    val context = LocalContext.current
+    OutlinedCard(
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.45f),
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 14.dp)
+            .clickable(onClick = onToggle),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = item.isSelected,
+                onCheckedChange = { onToggle() },
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = item.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = item.path,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                item.apkStatus?.let { status ->
+                    val statusLabel = when (status) {
+                        ApkInstallStatus.INSTALLED_SAME_OR_OLDER ->
+                            stringResource(R.string.junk_apk_same_or_older)
+                        ApkInstallStatus.INSTALLED_NEWER_VERSION ->
+                            stringResource(R.string.junk_apk_newer)
+                        ApkInstallStatus.NOT_INSTALLED ->
+                            stringResource(R.string.junk_apk_not_installed)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
-                        Checkbox(
-                            checked = item.isSelected,
-                            onCheckedChange = { onToggleItemSelect(item.path) },
+                        Text(
+                            text = statusLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = item.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = item.path,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            item.apkStatus?.let { status ->
-                                val statusLabel = when (status) {
-                                    ApkInstallStatus.INSTALLED_SAME_OR_OLDER ->
-                                        stringResource(R.string.junk_apk_same_or_older)
-                                    ApkInstallStatus.INSTALLED_NEWER_VERSION ->
-                                        stringResource(R.string.junk_apk_newer)
-                                    ApkInstallStatus.NOT_INSTALLED ->
-                                        stringResource(R.string.junk_apk_not_installed)
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                ) {
-                                    Text(
-                                        text = statusLabel,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    )
-                                }
-                            }
-                        }
-                        if (item.sizeBytes > 0L) {
-                            Text(
-                                text = formatBytes(context, item.sizeBytes),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(end = 8.dp),
-                            )
-                        }
                     }
                 }
+            }
+            if (item.sizeBytes > 0L) {
+                Text(
+                    text = formatBytes(context, item.sizeBytes),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
             }
         }
     }
