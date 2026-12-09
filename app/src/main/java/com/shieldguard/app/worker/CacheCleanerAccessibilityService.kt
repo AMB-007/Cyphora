@@ -1,18 +1,20 @@
 package com.shieldguard.app.worker
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import dagger.hilt.android.AndroidEntryPoint
+import java.util.Locale
 import javax.inject.Inject
 
 /**
  * User-consented Accessibility assistant that automates tapping
  * `Storage & cache -> Clear cache` inside System Settings when the user initiates
- * a one-click bulk cache clean from [com.shieldguard.app.ui.screens.cache.AppCacheScreen].
+ * a one-click bulk cache clean.
  *
- * Strictly inactive whenever [CacheCleanerCoordinator.isRunning] is false, and
- * explicitly prohibited from clicking any destructive data/uninstall buttons.
+ * Registers with [CacheCleanerCoordinator] so active polling complements event callbacks
+ * and prevents missed screen transitions or premature skips during "Computing...".
  */
 @AndroidEntryPoint
 class CacheCleanerAccessibilityService : AccessibilityService() {
@@ -20,18 +22,54 @@ class CacheCleanerAccessibilityService : AccessibilityService() {
     @Inject
     lateinit var coordinator: CacheCleanerCoordinator
 
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        coordinator.registerService(this)
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        coordinator.unregisterService(this)
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        coordinator.unregisterService(this)
+        super.onDestroy()
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        processActiveWindow()
+    }
+
+    fun processActiveWindow() {
         val target = coordinator.currentTarget() ?: return
-        val root = rootInActiveWindow ?: return
+        val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
 
         val pkgName = root.packageName?.toString().orEmpty()
         if (!isSystemSettingsPackage(pkgName)) return
 
         val now = System.currentTimeMillis()
-        if (!coordinator.canPerformActionNow(now)) return
+        val stage = coordinator.currentStageSnapshot()
 
-        // Step 1: Look for "Clear cache" button directly (some OEMs place it on the main App Info page,
-        // and AOSP/ColorOS/OneUI show it immediately once inside Storage & cache / Storage usage).
+        // Step 0: Handle optional OEM confirmation dialog ("Clear cache?" -> "OK" / "Clear")
+        if (stage == CacheCleanStage.AWAITING_CONFIRM_OR_DONE) {
+            if (windowMentionsOnlyCacheConfirmation(root)) {
+                val confirmBtn = findMatchingNode(root) { node ->
+                    node.isEnabled &&
+                        (CacheCleanerCoordinator.isSafeCacheConfirmButton(node.text) ||
+                            CacheCleanerCoordinator.isSafeCacheConfirmButton(node.contentDescription))
+                }
+                if (confirmBtn != null) {
+                    val clickable = findClickableAncestorOrSelf(confirmBtn) ?: confirmBtn
+                    if (clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        coordinator.markPackageHandled(target.packageName, cleared = true, nowMs = now)
+                    }
+                }
+            }
+            return
+        }
+
+        // Step 1: Look for "Clear cache" button directly
         val clearCacheNode = findMatchingNode(root) { node ->
             CacheCleanerCoordinator.isClearCacheButtonLabel(node.text) ||
                 CacheCleanerCoordinator.isClearCacheButtonLabel(node.contentDescription)
@@ -39,37 +77,63 @@ class CacheCleanerAccessibilityService : AccessibilityService() {
 
         if (clearCacheNode != null) {
             val clickable = findClickableAncestorOrSelf(clearCacheNode)
-            val canClick = clearCacheNode.isEnabled && (clickable?.isEnabled == true)
-            if (canClick) {
-                val clicked = clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                if (clicked) {
-                    coordinator.markPackageHandled(target.packageName, cleared = true, nowMs = now)
+            val isNodeEnabled = clearCacheNode.isEnabled && (clickable == null || clickable.isEnabled)
+
+            if (isNodeEnabled) {
+                if (coordinator.canClickClearButton(now)) {
+                    val actionTarget = clickable ?: clearCacheNode
+                    if (actionTarget.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        coordinator.markClearButtonClicked(target.packageName, nowMs = now)
+                    }
                 }
-            } else {
-                // Button is disabled -> cache is already 0 B on this screen; move cleanly to next app.
+            } else if (coordinator.elapsedInCurrentStage(now) >= CacheCleanerCoordinator.COMPUTING_GRACE_MS) {
+                // Only treat disabled "Clear cache" as 0 B after giving Settings time to finish "Computing..."
                 coordinator.markPackageHandled(target.packageName, cleared = false, nowMs = now)
             }
             return
         }
 
-        // Step 2: If we are on the App Info page, tap "Storage & cache" / "Storage usage" / "Storage".
-        if (coordinator.currentStageSnapshot() == CacheCleanStage.OPENING_APP_INFO) {
+        // Step 2: On App Info page, locate & click "Storage & cache" / "Storage usage" / "Storage"
+        if (stage == CacheCleanStage.OPENING_APP_INFO) {
             val storageNode = findMatchingNode(root) { node ->
                 CacheCleanerCoordinator.isStorageEntryLabel(node.text) ||
                     CacheCleanerCoordinator.isStorageEntryLabel(node.contentDescription)
             }
-            if (storageNode != null) {
-                val clickable = findClickableAncestorOrSelf(storageNode)
-                if (clickable != null && clickable.isEnabled) {
-                    if (clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                        coordinator.markStorageEntered(nowMs = now)
-                    }
+            if (storageNode != null && coordinator.canClickStorageRow(now)) {
+                val clickable = findClickableAncestorOrSelf(storageNode) ?: storageNode
+                if (clickable.isEnabled && clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    coordinator.markStorageEntered(nowMs = now)
+                }
+            } else if (storageNode == null && coordinator.canScrollForStorage(now)) {
+                val scrollable = findMatchingNode(root) { it.isScrollable }
+                if (scrollable != null) {
+                    coordinator.markScrolled()
+                    scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
                 }
             }
         }
     }
 
     override fun onInterrupt() = Unit
+
+    private fun windowMentionsOnlyCacheConfirmation(root: AccessibilityNodeInfo): Boolean {
+        var mentionsCache = false
+        var mentionsDanger = false
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.addLast(root)
+        while (stack.isNotEmpty()) {
+            val node = stack.removeLast()
+            val text = node.text?.toString()?.lowercase(Locale.ROOT).orEmpty()
+            if (text.contains("cache")) mentionsCache = true
+            if (text.contains("clear data") || text.contains("clear all data") || text.contains("delete app data")) {
+                mentionsDanger = true
+            }
+            for (i in (node.childCount - 1) downTo 0) {
+                node.getChild(i)?.let { stack.addLast(it) }
+            }
+        }
+        return mentionsCache && !mentionsDanger
+    }
 
     private fun isSystemSettingsPackage(pkgName: String): Boolean {
         if (pkgName.isBlank() || pkgName == packageName) return false
@@ -96,7 +160,7 @@ class CacheCleanerAccessibilityService : AccessibilityService() {
 
     private fun findClickableAncestorOrSelf(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         var current: AccessibilityNodeInfo? = node
-        repeat(5) {
+        repeat(6) {
             val candidate = current ?: return null
             if (candidate.isClickable) return candidate
             current = candidate.parent

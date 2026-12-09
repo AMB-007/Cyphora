@@ -21,8 +21,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.lang.ref.WeakReference
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,6 +33,7 @@ enum class CacheCleanStage {
     IDLE,
     OPENING_APP_INFO,
     IN_STORAGE_PAGE,
+    AWAITING_CONFIRM_OR_DONE,
     ADVANCING,
 }
 
@@ -57,7 +60,8 @@ sealed interface CacheCleaningState {
 
 /**
  * Coordinates one-click sequential cache clearing across multiple packages via
- * [CacheCleanerAccessibilityService] with strict per-package timeouts and safety label matching.
+ * [CacheCleanerAccessibilityService] with active 250ms window polling, separate stage
+ * timers, a "Computing..." grace period, and strict safety label guards.
  */
 @Singleton
 class CacheCleanerCoordinator @Inject constructor(
@@ -70,17 +74,43 @@ class CacheCleanerCoordinator @Inject constructor(
     private val _state = MutableStateFlow<CacheCleaningState>(CacheCleaningState.Idle)
     val state: StateFlow<CacheCleaningState> = _state.asStateFlow()
 
+    private var serviceRef: WeakReference<CacheCleanerAccessibilityService>? = null
     private var queue: List<AppCacheInfo> = emptyList()
     private var initialBytesByPkg: Map<String, Long> = emptyMap()
     private var currentIndex: Int = -1
     private var clearedCount: Int = 0
     private var skippedCount: Int = 0
+
+    @Volatile
     private var currentStage: CacheCleanStage = CacheCleanStage.IDLE
-    private var lastActionTimeMs: Long = 0L
+
+    @Volatile
+    private var stageEnteredAtMs: Long = 0L
+
+    @Volatile
+    private var lastStorageClickMs: Long = 0L
+
+    @Volatile
+    private var lastClearClickMs: Long = 0L
+
+    @Volatile
+    private var scrolledForCurrentTarget: Boolean = false
+
     private var watchdogJob: Job? = null
+    private var pollingJob: Job? = null
 
     val isRunning: Boolean
         get() = _state.value is CacheCleaningState.Running
+
+    fun registerService(service: CacheCleanerAccessibilityService) {
+        serviceRef = WeakReference(service)
+    }
+
+    fun unregisterService(service: CacheCleanerAccessibilityService) {
+        if (serviceRef?.get() === service) {
+            serviceRef = null
+        }
+    }
 
     fun isAccessibilityAssistantEnabled(): Boolean {
         val expectedComponent = ComponentName(context, CacheCleanerAccessibilityService::class.java)
@@ -115,15 +145,18 @@ class CacheCleanerCoordinator @Inject constructor(
     fun startBulkClean(apps: List<AppCacheInfo>) {
         if (apps.isEmpty() || isRunning) return
         watchdogJob?.cancel()
+        pollingJob?.cancel()
 
         queue = apps.sortedByDescending { it.cacheBytes }
         initialBytesByPkg = queue.associate { it.packageName to it.cacheBytes }
         currentIndex = 0
         clearedCount = 0
         skippedCount = 0
-        lastActionTimeMs = 0L
+        lastStorageClickMs = 0L
+        lastClearClickMs = 0L
 
         launchCurrentTarget()
+        startActivePolling()
     }
 
     fun stopBulkClean() {
@@ -144,14 +177,52 @@ class CacheCleanerCoordinator @Inject constructor(
 
     fun currentStageSnapshot(): CacheCleanStage = currentStage
 
-    fun canPerformActionNow(nowMs: Long = System.currentTimeMillis()): Boolean {
-        if (!isRunning || currentStage == CacheCleanStage.ADVANCING) return false
-        return (nowMs - lastActionTimeMs) >= ACTION_DEBOUNCE_MS
+    fun elapsedInCurrentStage(nowMs: Long = System.currentTimeMillis()): Long =
+        (nowMs - stageEnteredAtMs).coerceAtLeast(0L)
+
+    fun canClickStorageRow(nowMs: Long = System.currentTimeMillis()): Boolean =
+        isRunning &&
+            currentStage == CacheCleanStage.OPENING_APP_INFO &&
+            (nowMs - lastStorageClickMs) >= STORAGE_CLICK_COOLDOWN_MS
+
+    fun canClickClearButton(nowMs: Long = System.currentTimeMillis()): Boolean =
+        isRunning &&
+            currentStage != CacheCleanStage.ADVANCING &&
+            (nowMs - lastClearClickMs) >= CLEAR_CLICK_COOLDOWN_MS
+
+    fun canScrollForStorage(nowMs: Long = System.currentTimeMillis()): Boolean =
+        isRunning &&
+            currentStage == CacheCleanStage.OPENING_APP_INFO &&
+            !scrolledForCurrentTarget &&
+            elapsedInCurrentStage(nowMs) >= SCROLL_WAIT_MS
+
+    fun markScrolled() {
+        scrolledForCurrentTarget = true
     }
 
     fun markStorageEntered(nowMs: Long = System.currentTimeMillis()) {
-        lastActionTimeMs = nowMs
+        lastStorageClickMs = nowMs
+        stageEnteredAtMs = nowMs
         currentStage = CacheCleanStage.IN_STORAGE_PAGE
+    }
+
+    fun markClearButtonClicked(packageName: String, nowMs: Long = System.currentTimeMillis()) {
+        val current = currentTarget() ?: return
+        if (current.packageName != packageName) return
+        if (currentStage == CacheCleanStage.ADVANCING) return
+        lastClearClickMs = nowMs
+        currentStage = CacheCleanStage.AWAITING_CONFIRM_OR_DONE
+
+        // If no confirmation dialog follows within settle time, advance cleanly.
+        scope.launch {
+            delay(POST_CLEAR_SETTLE_MS)
+            val active = currentTarget()
+            if (active != null && active.packageName == packageName &&
+                currentStage == CacheCleanStage.AWAITING_CONFIRM_OR_DONE
+            ) {
+                markPackageHandled(packageName, cleared = true, nowMs = System.currentTimeMillis())
+            }
+        }
     }
 
     fun markPackageHandled(packageName: String, cleared: Boolean, nowMs: Long = System.currentTimeMillis()) {
@@ -160,18 +231,28 @@ class CacheCleanerCoordinator @Inject constructor(
         if (currentStage == CacheCleanStage.ADVANCING) return
 
         currentStage = CacheCleanStage.ADVANCING
-        lastActionTimeMs = nowMs
+        stageEnteredAtMs = nowMs
         watchdogJob?.cancel()
 
         if (cleared) clearedCount++ else skippedCount++
 
         scope.launch {
-            delay(POST_CLEAR_SETTLE_MS)
+            delay(NEXT_APP_DELAY_MS)
             currentIndex++
             if (currentIndex >= queue.size) {
                 finishSession(wasCancelled = false)
             } else {
                 launchCurrentTarget()
+            }
+        }
+    }
+
+    private fun startActivePolling() {
+        pollingJob?.cancel()
+        pollingJob = scope.launch {
+            while (isActive && isRunning) {
+                delay(POLL_INTERVAL_MS)
+                serviceRef?.get()?.processActiveWindow()
             }
         }
     }
@@ -183,7 +264,10 @@ class CacheCleanerCoordinator @Inject constructor(
             return
         }
 
+        val now = System.currentTimeMillis()
         currentStage = CacheCleanStage.OPENING_APP_INFO
+        stageEnteredAtMs = now
+        scrolledForCurrentTarget = false
         _state.value = CacheCleaningState.Running(
             totalCount = queue.size,
             currentIndex = currentIndex,
@@ -216,6 +300,7 @@ class CacheCleanerCoordinator @Inject constructor(
 
     private fun finishSession(wasCancelled: Boolean) {
         watchdogJob?.cancel()
+        pollingJob?.cancel()
         currentStage = CacheCleanStage.IDLE
         val processedSnapshot = initialBytesByPkg
         val finalCleared = clearedCount
@@ -231,7 +316,7 @@ class CacheCleanerCoordinator @Inject constructor(
         runCatching { context.startActivity(returnIntent) }
 
         scope.launch {
-            delay(400L)
+            delay(450L)
             val updatedCaches = withContext(ioDispatcher) {
                 runCatching { junkRepository.queryAppCaches() }.getOrDefault(emptyList())
             }
@@ -250,9 +335,14 @@ class CacheCleanerCoordinator @Inject constructor(
     }
 
     companion object {
-        const val ACTION_DEBOUNCE_MS = 450L
+        const val POLL_INTERVAL_MS = 250L
+        const val STORAGE_CLICK_COOLDOWN_MS = 650L
+        const val CLEAR_CLICK_COOLDOWN_MS = 500L
+        const val COMPUTING_GRACE_MS = 1_400L
+        const val SCROLL_WAIT_MS = 750L
         const val POST_CLEAR_SETTLE_MS = 450L
-        const val PER_PACKAGE_TIMEOUT_MS = 5_500L
+        const val NEXT_APP_DELAY_MS = 250L
+        const val PER_PACKAGE_TIMEOUT_MS = 6_500L
 
         private val STORAGE_LABELS = setOf(
             "storage & cache",
@@ -266,6 +356,14 @@ class CacheCleanerCoordinator @Inject constructor(
             "clear cache",
             "empty cache",
             "delete cache",
+        )
+
+        private val CONFIRM_CACHE_BUTTON_LABELS = setOf(
+            "ok",
+            "clear",
+            "clear cache",
+            "confirm",
+            "yes",
         )
 
         private val FORBIDDEN_TERMS = listOf(
@@ -293,6 +391,13 @@ class CacheCleanerCoordinator @Inject constructor(
             if (normalized.isEmpty()) return false
             if (FORBIDDEN_TERMS.any { normalized.contains(it) }) return false
             return normalized in CLEAR_CACHE_LABELS || normalized.startsWith("clear cache")
+        }
+
+        fun isSafeCacheConfirmButton(rawLabel: CharSequence?): Boolean {
+            val normalized = rawLabel?.toString()?.trim()?.lowercase(Locale.ROOT) ?: return false
+            if (normalized.isEmpty()) return false
+            if (FORBIDDEN_TERMS.any { normalized.contains(it) }) return false
+            return normalized in CONFIRM_CACHE_BUTTON_LABELS
         }
     }
 }
