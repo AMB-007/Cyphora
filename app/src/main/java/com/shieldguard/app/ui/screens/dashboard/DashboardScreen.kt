@@ -1,5 +1,6 @@
 package com.shieldguard.app.ui.screens.dashboard
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CleaningServices
@@ -24,6 +26,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -85,8 +88,10 @@ fun DashboardScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         item(span = { GridItemSpan(columns) }) {
-            Card(
-                colors = CardDefaults.cardColors(
+            OutlinedCard(
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.outlinedCardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 ),
                 modifier = Modifier.fillMaxWidth(),
@@ -168,6 +173,11 @@ fun DashboardScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Shield,
                                     contentDescription = null,
+                                    tint = if (state.realTimeProtectionEnabled) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                 )
                             },
                             label = {
@@ -213,6 +223,7 @@ fun DashboardScreen(
         if (state.lastScanTimestamp == null && !state.isScanning) {
             item(span = { GridItemSpan(columns) }) {
                 Card(
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     ),
@@ -241,6 +252,7 @@ fun DashboardScreen(
         state.errorMessage?.let { errorMsg ->
             item(span = { GridItemSpan(columns) }) {
                 Card(
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                     ),
@@ -285,6 +297,7 @@ fun DashboardScreen(
                 title = stringResource(R.string.dashboard_card_app_scan),
                 subtitle = appSub,
                 icon = Icons.Rounded.Security,
+                iconTint = MaterialTheme.colorScheme.primary,
                 onClick = onNavigateToAppScan,
             )
         }
@@ -302,6 +315,7 @@ fun DashboardScreen(
                 title = stringResource(R.string.dashboard_card_junk),
                 subtitle = junkSub,
                 icon = Icons.Rounded.CleaningServices,
+                iconTint = MaterialTheme.colorScheme.secondary,
                 onClick = onNavigateToJunkCleaner,
             )
         }
@@ -311,6 +325,7 @@ fun DashboardScreen(
                 title = stringResource(R.string.dashboard_card_auditor),
                 subtitle = stringResource(R.string.dashboard_card_auditor_sub),
                 icon = Icons.Rounded.AdminPanelSettings,
+                iconTint = MaterialTheme.colorScheme.tertiary,
                 onClick = onNavigateToPermissionAuditor,
             )
         }
@@ -329,6 +344,7 @@ fun DashboardScreen(
                 title = stringResource(R.string.dashboard_card_history),
                 subtitle = historySub,
                 icon = Icons.Rounded.History,
+                iconTint = MaterialTheme.colorScheme.primary,
                 onClick = onNavigateToScanHistory,
             )
         }
