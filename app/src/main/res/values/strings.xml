@@ -131,14 +131,30 @@
 
     <!-- App Cache Inspector -->
     <string name="cache_title">App Cache Inspector</string>
-    <string name="cache_honest_notice">Android prevents third-party apps from clearing another app\'s cache directly. Tap any app below to open its system App Info page where you can tap Storage &amp; cache → Clear cache.</string>
+    <string name="cache_honest_notice">One-click bulk cleaning uses Cyphora\'s optional Accessibility Assistant to tap Storage &amp; cache → Clear cache in System Settings without ever touching app data. You can also tap any row manually.</string>
     <string name="cache_permission_title">Usage Access Required</string>
     <string name="cache_permission_body">Grant Usage Access so Cyphora can query per-app cache sizes via Android StorageStatsManager.</string>
     <string name="cache_rationale_title">Usage Access Disclosure</string>
-    <string name="cache_rationale_body">Cyphora uses PACKAGE_USAGE_STATS strictly on-device to read StorageStatsManager cache byte totals for installed applications.\n\nNo usage telemetry is recorded or transmitted. Android does not allow third-party apps to delete other apps\' private caches automatically; tapping a row opens system App Info.</string>
-    <string name="cache_total_header">Total App Cache: %1$s</string>
+    <string name="cache_rationale_body">Cyphora uses PACKAGE_USAGE_STATS strictly on-device to read StorageStatsManager cache byte totals for installed applications.\n\nNo usage telemetry is recorded or transmitted.</string>
+    <string name="cache_total_header">Total App Cache</string>
+    <string name="cache_selected_summary" tools:ignore="PluralsCandidate">%1$d of %2$d apps selected · %3$s</string>
+    <string name="cache_select_all">Select all</string>
+    <string name="cache_clear_all_cta">One-Click Clear (%1$s)</string>
+    <string name="cache_system_quick_clear">System Cache Quick Clear</string>
+    <string name="cache_assistant_ready">One-Click Assistant Ready</string>
+    <string name="cache_assistant_setup">Enable One-Click Assistant</string>
+    <string name="cache_assistant_rationale_title">One-Click Cache Assistant Disclosure</string>
+    <string name="cache_assistant_rationale_body">To clear all selected app caches in one click instead of opening each app manually, enable Cyphora Cache Assistant in Accessibility Settings.\n\n• Active ONLY while a bulk clean runs.\n• Only taps \"Storage &amp; cache\" and \"Clear cache\".\n• Never taps \"Clear data\", \"Clear storage\", or \"Uninstall\".\n• Returns to Cyphora automatically when finished.</string>
+    <string name="cache_running_title">Clearing App Caches…</string>
+    <string name="cache_running_progress" tools:ignore="PluralsCandidate">App %1$d of %2$d · %3$s</string>
+    <string name="cache_running_stats" tools:ignore="PluralsCandidate">%1$d cleared · %2$d skipped</string>
+    <string name="cache_completed_title">Bulk Cache Clean Complete</string>
+    <string name="cache_completed_cancelled">Cache Clean Stopped Early</string>
+    <string name="cache_completed_body" tools:ignore="PluralsCandidate">Freed %1$s across %2$d apps (%3$d skipped or already empty).</string>
     <string name="cache_empty">No apps with measurable cache found.</string>
     <string name="cache_row_subtitle">Cache: %1$s · App &amp; Data: %2$s</string>
+    <string name="accessibility_service_label">Cyphora One-Click Cache Assistant</string>
+    <string name="accessibility_service_description">Automates tapping System Settings → Storage &amp; cache → Clear cache only during user-initiated one-click cache cleaning. Never collects screen content or clears app data.</string>
 
     <!-- Permission Auditor -->
     <string name="auditor_title">Permission Auditor</string>
