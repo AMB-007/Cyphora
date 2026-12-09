@@ -32,4 +32,15 @@ class CacheCleanerCoordinatorTest {
         assertFalse(CacheCleanerCoordinator.isStorageEntryLabel("USB storage"))
         assertFalse(CacheCleanerCoordinator.isStorageEntryLabel("Storage permission"))
     }
+
+    @Test
+    fun `matches safe cache confirmation buttons and rejects dangerous labels`() {
+        assertTrue(CacheCleanerCoordinator.isSafeCacheConfirmButton("OK"))
+        assertTrue(CacheCleanerCoordinator.isSafeCacheConfirmButton("Clear"))
+        assertTrue(CacheCleanerCoordinator.isSafeCacheConfirmButton("Clear cache"))
+
+        assertFalse(CacheCleanerCoordinator.isSafeCacheConfirmButton("Clear all data"))
+        assertFalse(CacheCleanerCoordinator.isSafeCacheConfirmButton("Delete data"))
+        assertFalse(CacheCleanerCoordinator.isSafeCacheConfirmButton("Uninstall"))
+    }
 }
