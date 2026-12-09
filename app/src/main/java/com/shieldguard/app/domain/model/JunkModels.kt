@@ -147,3 +147,18 @@ data class ShizukuCacheCleanResult(
     val appsRemainingWithCache: Int,
     val message: String,
 )
+
+sealed interface LocalAdbStatus {
+    data object UnsupportedApi : LocalAdbStatus
+    data object NeedsPairing : LocalAdbStatus
+    data class PairingListening(val discoveredHost: String?, val discoveredPort: Int?) : LocalAdbStatus
+    data object PairedReady : LocalAdbStatus
+}
+
+data class AdbCacheCleanResult(
+    val success: Boolean,
+    val freedBytes: Long,
+    val appsRemainingWithCache: Int,
+    val message: String,
+    val needsRePairing: Boolean = false,
+)
