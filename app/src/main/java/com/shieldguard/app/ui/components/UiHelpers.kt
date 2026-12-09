@@ -6,11 +6,11 @@ import android.net.Uri
 import android.provider.Settings
 import android.text.format.DateFormat
 import android.text.format.Formatter
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -19,32 +19,26 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.shieldguard.app.domain.model.Severity
-import com.shieldguard.app.ui.theme.StatusPalette
+import com.shieldguard.app.ui.theme.LocalCyphoraColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Date
 
 fun formatBytes(context: Context, bytes: Long): String =
-    Formatter.formatFileSize(context, bytes.coerceAtLeast(0L))
+    Formatter.formatShortFileSize(context, bytes.coerceAtLeast(0L))
 
-fun formatDateTime(context: Context, timestampMs: Long): String {
-    val date = Date(timestampMs)
-    val datePart = DateFormat.getMediumDateFormat(context).format(date)
-    val timePart = DateFormat.getTimeFormat(context).format(date)
-    return "$datePart · $timePart"
-}
+fun formatDateTime(timestampMs: Long): String =
+    DateFormat.format("dd MMM yyyy · HH:mm", Date(timestampMs)).toString()
 
 fun openAppInfoSettings(context: Context, packageName: String) {
-    val intent = Intent(
-        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-        Uri.fromParts("package", packageName, null),
-    ).apply {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.fromParts("package", packageName, null)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     runCatching { context.startActivity(intent) }
@@ -57,14 +51,21 @@ fun openDeviceAdminSettings(context: Context) {
     runCatching { context.startActivity(intent) }
 }
 
+fun openNotificationListenerSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }
+}
+
 @Composable
 fun severityAccentColor(severity: Severity): Color {
-    val dark = isSystemInDarkTheme()
+    val semantics = LocalCyphoraColors.current
     return when (severity) {
-        Severity.CRITICAL -> if (dark) StatusPalette.CriticalRedDark else StatusPalette.CriticalRed
-        Severity.HIGH -> if (dark) StatusPalette.AttentionAmberDark else StatusPalette.AttentionAmber
-        Severity.MEDIUM -> MaterialTheme.colorScheme.tertiary
-        Severity.LOW -> MaterialTheme.colorScheme.secondary
+        Severity.CRITICAL -> semantics.critical
+        Severity.HIGH -> semantics.attention
+        Severity.MEDIUM -> semantics.info
+        Severity.LOW -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 }
 
@@ -75,7 +76,7 @@ fun AppIconImage(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
 ) {
-    val context = LocalContext.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = packageName) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -94,10 +95,50 @@ fun AppIconImage(
         )
     } else {
         Icon(
-            imageVector = Icons.Rounded.Android,
+            imageVector = Icons.Outlined.Android,
             contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = modifier.size(size),
         )
+    }
+}
+
+/**
+ * Minimal geometric "C" hex-keystone brand mark rendered cleanly without glow effects.
+ */
+@Composable
+fun CyphoraBrandMark(
+    modifier: Modifier = Modifier,
+    size: Dp = 26.dp,
+) {
+    val shellColor = MaterialTheme.colorScheme.onSurface
+    val keystoneColor = LocalCyphoraColors.current.healthy
+    Canvas(modifier = modifier.size(size)) {
+        val sx = this.size.width / 108f
+        val sy = this.size.height / 108f
+        val shell = Path().apply {
+            moveTo(82f * sx, 34f * sy)
+            lineTo(54f * sx, 18f * sy)
+            lineTo(22f * sx, 36f * sy)
+            lineTo(22f * sx, 72f * sy)
+            lineTo(54f * sx, 90f * sy)
+            lineTo(82f * sx, 74f * sy)
+            lineTo(74f * sx, 62f * sy)
+            lineTo(54f * sx, 74f * sy)
+            lineTo(35f * sx, 63f * sy)
+            lineTo(35f * sx, 45f * sy)
+            lineTo(54f * sx, 34f * sy)
+            lineTo(74f * sx, 46f * sy)
+            close()
+        }
+        val keystone = Path().apply {
+            moveTo(67f * sx, 42f * sy)
+            lineTo(81f * sx, 54f * sy)
+            lineTo(67f * sx, 66f * sy)
+            lineTo(53f * sx, 54f * sy)
+            close()
+        }
+        drawPath(path = shell, color = shellColor)
+        drawPath(path = keystone, color = keystoneColor)
     }
 }

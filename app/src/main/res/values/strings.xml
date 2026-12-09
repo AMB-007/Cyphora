@@ -1,45 +1,50 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Cyphora</string>
-    <string name="app_tagline">On-Device Security &amp; Storage Cleaner</string>
 
-    <!-- Navigation -->
-    <string name="nav_dashboard">Shield</string>
+    <!-- Bottom Navigation & Hubs -->
+    <string name="nav_dashboard">Overview</string>
     <string name="nav_security">Security</string>
-    <string name="nav_optimizer">Optimizer</string>
-    <string name="nav_control">Control</string>
+    <string name="nav_optimizer">Storage</string>
+    <string name="nav_control">Settings</string>
 
-    <!-- Hub Segmented Tabs -->
-    <string name="hub_security_title">Security &amp; Privacy</string>
-    <string name="hub_security_tab_scan">Threat Scan</string>
+    <string name="hub_security_title">Security</string>
+    <string name="hub_security_tab_scan">App Scan</string>
+    <string name="hub_security_tab_apk">APK Check</string>
     <string name="hub_security_tab_auditor">Permissions</string>
-    <string name="hub_security_tab_trusted">Trusted</string>
-    <string name="hub_optimizer_title">Storage Optimizer</string>
-    <string name="hub_optimizer_tab_cache">App Caches</string>
-    <string name="hub_optimizer_tab_junk">Junk Files</string>
-    <string name="hub_control_title">Control Center</string>
-    <string name="hub_control_tab_settings">Protection</string>
+    <string name="hub_security_tab_dormant">Dormant Apps</string>
+
+    <string name="hub_optimizer_title">Storage</string>
+    <string name="hub_optimizer_tab_cache">Caches</string>
+    <string name="hub_optimizer_tab_junk">Junk</string>
+    <string name="hub_optimizer_tab_duplicates">Duplicates</string>
+    <string name="hub_optimizer_tab_large">Large Files</string>
+    <string name="hub_optimizer_tab_messenger">Messenger</string>
+
+    <string name="hub_control_title">Settings</string>
+    <string name="hub_control_tab_settings">Controls</string>
     <string name="hub_control_tab_history">History</string>
 
     <!-- Notification Channels & Alerts -->
-    <string name="channel_realtime_name">Real-Time Shield</string>
-    <string name="channel_realtime_description">Persistent status notification while Cyphora monitors newly installed apps.</string>
+    <string name="channel_realtime_name">Install Guard</string>
+    <string name="channel_realtime_description">Persistent status notification while Cyphora monitors newly installed apps locally.</string>
     <string name="channel_alerts_name">Security Alerts</string>
-    <string name="channel_alerts_description">Alerts for detected malicious apps, risky permissions, and scheduled scan findings.</string>
-    <string name="notification_protection_title">Cyphora Real-Time Shield Active</string>
-    <string name="notification_protection_body">Monitoring newly installed apps on-device without internet access.</string>
+    <string name="channel_alerts_description">Alerts for flagged packages, YARA rule hits, and scheduled background scans.</string>
+    <string name="notification_protection_title">Cyphora Install Guard Active</string>
+    <string name="notification_protection_body">Checking newly installed packages locally with zero network access.</string>
     <string name="notification_threat_title">%1$s flagged (%2$s)</string>
-    <string name="notification_threat_fallback_body">Cyphora detected a %1$s risk in this newly installed package.</string>
-    <string name="notification_scheduled_title">Cyphora Scheduled Scan Alert</string>
+    <string name="notification_threat_fallback_body">Cyphora found a %1$s risk in this newly installed package.</string>
+    <string name="notification_scheduled_title">Scheduled Security Summary</string>
     <plurals name="notification_scheduled_body">
-        <item quantity="one">%1$d new finding detected (including %2$s).</item>
-        <item quantity="other">%1$d new findings detected (including %2$s).</item>
+        <item quantity="one">%1$d new finding recorded (including %2$s).</item>
+        <item quantity="other">%1$d new findings recorded (including %2$s).</item>
     </plurals>
 
     <!-- Common Actions -->
-    <string name="action_whitelist">Whitelist</string>
+    <string name="action_whitelist">Trust App</string>
     <string name="action_uninstall">Uninstall</string>
     <string name="action_app_info">App Info</string>
-    <string name="action_open_device_admin_settings">Open device admin settings</string>
+    <string name="action_open_device_admin_settings">Device admin settings</string>
+    <string name="action_open_notification_access">Notification access</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_confirm">Confirm</string>
     <string name="action_grant_access">Grant Access</string>
@@ -48,87 +53,136 @@
     <string name="action_rescan">Re-scan</string>
     <string name="action_close">Close</string>
 
-    <!-- Dashboard -->
+    <!-- Overview Dashboard -->
     <string name="dashboard_title">Cyphora</string>
-    <string name="dashboard_score_label">Security Health</string>
-    <string name="dashboard_never_scanned">Never scanned</string>
-    <string name="dashboard_status_healthy">Protected</string>
-    <string name="dashboard_status_attention">Needs Attention</string>
-    <string name="dashboard_status_critical">At Risk</string>
+    <string name="dashboard_score_label">Device Health</string>
+    <string name="dashboard_never_scanned">Not scanned</string>
+    <string name="dashboard_status_healthy">Healthy</string>
+    <string name="dashboard_status_attention">Review Needed</string>
+    <string name="dashboard_status_critical">Action Required</string>
     <string name="dashboard_gauge_cd" tools:ignore="PluralsCandidate">Device health score %1$d out of 100, status %2$s</string>
-    <string name="dashboard_gauge_unscanned_cd">Device health score not yet measured. Run Smart Scan to evaluate your device.</string>
-    <string name="dashboard_smart_scan">Smart Scan</string>
-    <string name="dashboard_stop_scan">Stop Scan</string>
-    <string name="dashboard_scanning_apps">Scanning installed apps</string>
-    <string name="dashboard_scanning_junk">Scanning storage junk</string>
-    <string name="dashboard_saving_results">Saving scan summary</string>
-    <string name="dashboard_last_scan_prefix">Last scan: %1$s</string>
-    <string name="dashboard_empty_banner_title">No scan run yet</string>
-    <string name="dashboard_empty_banner_body">Run Smart Scan to verify installed apps against threat heuristics and check external storage for reclaimable junk.</string>
-    <string name="dashboard_penalty_threats">Threats: -%1$d</string>
-    <string name="dashboard_penalty_junk">Junk: -%1$d</string>
-    <string name="dashboard_penalty_stale">Stale scan: -%1$d</string>
-    <string name="dashboard_shield_on">Real-Time Shield: On</string>
-    <string name="dashboard_shield_off">Real-Time Shield: Off</string>
+    <string name="dashboard_gauge_unscanned_cd">Device health score not yet measured. Run Smart Scan to check your device.</string>
+    <string name="dashboard_smart_scan">Run Smart Scan</string>
+    <string name="dashboard_stop_scan">Stop</string>
+    <string name="dashboard_scanning_apps">Checking installed apps</string>
+    <string name="dashboard_scanning_junk">Checking storage</string>
+    <string name="dashboard_saving_results">Saving summary</string>
+    <string name="dashboard_last_scan_prefix">Last check: %1$s</string>
+    <string name="dashboard_empty_banner_body">Run a full check of installed apps, YARA patterns, certificates, and reclaimable storage.</string>
+    <string name="dashboard_summary_counts" tools:ignore="PluralsCandidate">%1$d apps checked · %2$d findings</string>
+    <string name="dashboard_shield_on">Install Guard: On</string>
+    <string name="dashboard_shield_off">Install Guard: Off</string>
     <string name="dashboard_schedule_on">Auto Scan: %1$s</string>
     <string name="dashboard_schedule_off">Auto Scan: Off</string>
-    <string name="dashboard_card_app_scan">Threat Scanner</string>
-    <string name="dashboard_card_app_scan_sub_empty">Scan installed apps &amp; APKs</string>
+    <string name="dashboard_storage_title">Internal Storage</string>
+    <string name="dashboard_storage_caches_hint">%1$s in app caches</string>
+    <string name="dashboard_storage_free_hint">%1$s available</string>
+    <string name="dashboard_open_storage">Inspect Storage</string>
+    <string name="dashboard_tools_section">Tools</string>
+
+    <string name="dashboard_card_app_scan">App Malware Scan</string>
+    <string name="dashboard_card_app_scan_sub_empty">SHA-256, YARA, certificates &amp; local ML</string>
     <string name="dashboard_card_app_scan_sub" tools:ignore="PluralsCandidate">%1$d apps · %2$d findings</string>
-    <string name="dashboard_card_cache">One-Click Cache Cleaner</string>
-    <string name="dashboard_card_cache_sub">Clear app caches automatically</string>
-    <string name="dashboard_card_junk">Junk File Cleaner</string>
-    <string name="dashboard_card_junk_sub_empty">Inspect shared storage debris</string>
+    <string name="dashboard_card_apk_check">Pre-Install APK Inspector</string>
+    <string name="dashboard_card_apk_check_sub">Inspect .apk files before installing</string>
+    <string name="dashboard_card_cache">App Cache Cleaner</string>
+    <string name="dashboard_card_cache_sub">Instant clear via Shizuku or Assistant</string>
+    <string name="dashboard_card_junk">Storage &amp; Duplicate Cleanup</string>
+    <string name="dashboard_card_junk_sub_empty">Obsolete APKs, temp files, duplicates</string>
     <string name="dashboard_card_junk_sub">%1$s reclaimable</string>
     <string name="dashboard_card_auditor">Permission Auditor</string>
-    <string name="dashboard_card_auditor_sub">Inspect sensitive granted permissions</string>
-    <string name="dashboard_card_history">Scan Timeline</string>
+    <string name="dashboard_card_auditor_sub">Audit camera, mic, SMS &amp; overlay grants</string>
+    <string name="dashboard_card_dormant">Dormant Apps</string>
+    <string name="dashboard_card_dormant_sub">Find apps unused for 30 to 90 days</string>
+    <string name="dashboard_card_history">Scan History</string>
     <string name="dashboard_card_history_sub_empty">No recorded scans</string>
     <plurals name="dashboard_card_history_sub">
         <item quantity="one">%1$d recorded scan</item>
         <item quantity="other">%1$d recorded scans</item>
     </plurals>
-    <string name="dashboard_scan_cancelled">Smart scan was cancelled.</string>
+    <string name="dashboard_scan_cancelled">Smart scan was stopped.</string>
     <string name="dashboard_scan_error">Scan error: %1$s</string>
 
-    <!-- App Virus Scan -->
+    <!-- Storage Donut Chart -->
+    <string name="storage_view_chart">Show storage breakdown</string>
+    <string name="storage_hide_chart">Hide storage breakdown</string>
+    <string name="donut_used_label">used</string>
+    <string name="donut_capacity_header">%1$s of %2$s</string>
+    <string name="donut_apps">Apps &amp; Data</string>
+    <string name="donut_caches">App Caches</string>
+    <string name="donut_junk">Reclaimable</string>
+    <string name="donut_media_other">Media &amp; Other</string>
+    <string name="donut_free">Available</string>
+    <string name="donut_usage_hint">Grant Usage Access to separate app data &amp; caches</string>
+
+    <!-- App Malware Scan & Threats -->
     <string name="app_scan_start">Scan Installed Apps</string>
+    <string name="app_scan_multilayer_note">Checks SHA-256 digests, DEX/Manifest YARA rules, debug signing certs, notification listeners, permissions, and calibrated local ML scoring.</string>
     <string name="app_scan_progress" tools:ignore="PluralsCandidate">%1$d / %2$d apps · %3$d findings</string>
-    <string name="app_scan_empty_title">Ready to inspect installed apps</string>
-    <string name="app_scan_empty_body">Checks base and split APK SHA-256 digests, sideloaded sources, hidden launcher icons, active device admins, and risky permission combinations.</string>
-    <string name="app_scan_clean_title">No threats detected</string>
-    <string name="app_scan_clean_body" tools:ignore="PluralsCandidate">Scanned %1$d non-system apps with zero findings.</string>
+    <string name="app_scan_empty_title">Ready to scan</string>
+    <string name="app_scan_empty_body">Inspect installed user packages locally without uploading app inventories or APK hashes.</string>
+    <string name="app_scan_clean_title">No threats found</string>
+    <string name="app_scan_clean_body" tools:ignore="PluralsCandidate">Checked %1$d packages with zero issues.</string>
     <string name="app_scan_sha256_label">SHA-256: %1$s</string>
     <string name="app_scan_version_label">Version %1$s</string>
-    <string name="app_scan_whitelisted_snackbar">Added %1$s to trusted apps</string>
-    <string name="app_scan_uninstall_failed">Unable to open system uninstaller for %1$s; opened App Info instead.</string>
-    <string name="junk_deleting_progress" tools:ignore="PluralsCandidate">Deleting %1$d selected items…</string>
+    <string name="app_scan_whitelisted_snackbar">Trusted %1$s</string>
+    <string name="app_scan_uninstall_failed">Unable to open uninstaller for %1$s; opened App Info instead.</string>
+    <plurals name="app_scan_trusted_summary">
+        <item quantity="one">%1$d trusted app excluded in Settings.</item>
+        <item quantity="other">%1$d trusted apps excluded in Settings.</item>
+    </plurals>
+    <string name="ml_risk_badge" tools:ignore="PluralsCandidate">ML %1$d%%</string>
+
     <string name="threat_type_known_malware">Known Signature</string>
-    <string name="threat_type_risky_permissions">Risky Permissions</string>
-    <string name="threat_type_sideloaded">Sideloaded App</string>
-    <string name="threat_type_hidden_icon">Hidden Icon</string>
+    <string name="threat_type_yara_match">YARA Pattern</string>
+    <string name="threat_type_ml_heuristic">ML Risk Score</string>
+    <string name="threat_type_risky_permissions">Permission Combo</string>
+    <string name="threat_type_notification_listener">Notification Listener</string>
+    <string name="threat_type_debug_cert">Debug Certificate</string>
+    <string name="threat_type_sideloaded">Sideloaded</string>
+    <string name="threat_type_hidden_icon">Hidden Launcher</string>
     <string name="threat_type_device_admin">Device Admin</string>
 
+    <!-- Pre-Install APK Inspector -->
+    <string name="apk_inspector_title">Pre-Install APK Check</string>
+    <string name="apk_inspector_subtitle">Pick any .apk file from storage—or open one directly with Cyphora—to check SHA-256 hashes, YARA patterns, debug keys, permissions, and ML risk before installing.</string>
+    <string name="apk_pick_button">Choose APK File</string>
+    <string name="apk_inspecting_progress">Inspecting APK archive locally…</string>
+    <string name="apk_ml_score_label">Local ML Risk Estimate</string>
+    <string name="apk_sha_label">APK SHA-256: %1$s</string>
+    <string name="apk_signer_label">Signer SHA-256: %1$s</string>
+    <string name="apk_clean_verdict">No signatures, YARA patterns, debug certs, or dangerous combos matched.</string>
+
+    <!-- Dormant Apps -->
+    <string name="dormant_permission_body">Usage Access is needed to check when non-system apps were last launched.</string>
+    <string name="dormant_usage_rationale_body">Cyphora queries Android UsageStatsManager on-device to spot installed apps untouched for 30, 60, or 90 days. No usage data leaves your device.</string>
+    <string name="dormant_days_chip" tools:ignore="PluralsCandidate">%1$d+ days</string>
+    <string name="dormant_empty_title">No dormant apps found</string>
+    <string name="dormant_empty_body" tools:ignore="PluralsCandidate">Every user app was opened or installed within the past %1$d days.</string>
+    <string name="dormant_last_used_days" tools:ignore="PluralsCandidate">Unused %1$d days</string>
+    <string name="dormant_never_opened" tools:ignore="PluralsCandidate">No recent launch (%1$dd installed)</string>
+
     <!-- Storage & Junk Cleaner -->
-    <string name="junk_permission_title">Storage access required</string>
-    <string name="junk_permission_body_all_files">Cyphora requires All Files Access to scan shared storage for obsolete APKs, temp/log files, empty folders, and thumbnail caches.</string>
-    <string name="junk_permission_body_legacy">Cyphora requires storage read/write permission to scan shared storage and clean selected junk files.</string>
-    <string name="junk_permission_denied_permanent">Storage permission was permanently denied. Open system App Info to enable storage access.</string>
+    <string name="junk_permission_title">Storage access needed</string>
+    <string name="junk_permission_body_all_files">Grant All Files Access to scan shared storage for obsolete APKs, temp files, duplicates, and large downloads.</string>
+    <string name="junk_permission_body_legacy">Grant storage permission to scan and remove selected files safely.</string>
+    <string name="junk_permission_denied_permanent">Storage permission was denied permanently. Enable it from App Info.</string>
     <string name="junk_rationale_title">All Files Access Disclosure</string>
-    <string name="junk_rationale_body">Cyphora requests All Files Access (MANAGE_EXTERNAL_STORAGE) to inspect shared storage (/storage/emulated/0) locally on your device for obsolete APK installers, .tmp/.log/.bak files, empty folders, and .thumbnails caches.\n\n• /Android/data and /Android/obb are skipped.\n• No files or metadata leave your device (Cyphora has no internet permission).\n• Nothing is deleted without your explicit confirmation.</string>
-    <string name="junk_scan_start">Scan Storage</string>
-    <string name="junk_scanning_found" tools:ignore="PluralsCandidate">%1$d items · %2$s found</string>
-    <string name="junk_empty_title">Storage looks clean</string>
-    <string name="junk_empty_body">No obsolete APKs, temp/log/backup files, empty folders, or thumbnail caches were found.</string>
-    <string name="junk_idle_title">Inspect shared storage</string>
-    <string name="junk_idle_body">Find obsolete APKs, .tmp/.log/.bak artifacts, thumbnail caches, and empty folders.</string>
+    <string name="junk_rationale_body">Cyphora uses MANAGE_EXTERNAL_STORAGE solely on-device to inspect /storage/emulated/0 for junk files, duplicates, large files, and messenger media.\n\n• /Android/data and /Android/obb are skipped.\n• Nothing leaves your device (zero INTERNET permission).\n• Files are removed only after your confirmation.</string>
+    <string name="junk_scan_start">Scan Junk Files</string>
+    <string name="junk_scanning_found" tools:ignore="PluralsCandidate">%1$d items · %2$s</string>
+    <string name="junk_empty_title">No junk files found</string>
+    <string name="junk_empty_body">No obsolete APKs, .tmp/.log/.bak files, thumbnails, or empty folders matched.</string>
+    <string name="junk_idle_title">Clean clutter safely</string>
+    <string name="junk_idle_body">Finds obsolete installers, .tmp/.log/.bak files, .thumbnails caches, and empty folders.</string>
     <string name="junk_selected_summary" tools:ignore="PluralsCandidate">%1$d selected · %2$s</string>
-    <string name="junk_clean_selected">Clean Selected</string>
-    <string name="junk_confirm_delete_title">Confirm Cleanup</string>
-    <string name="junk_confirm_delete_body" tools:ignore="PluralsCandidate">Permanently delete %1$d selected items (%2$s) from shared storage? This action cannot be undone.</string>
-    <string name="junk_delete_result_title">Cleanup Complete</string>
+    <string name="junk_clean_selected">Remove</string>
+    <string name="junk_confirm_delete_title">Confirm Removal</string>
+    <string name="junk_confirm_delete_body" tools:ignore="PluralsCandidate">Permanently delete %1$d selected items (%2$s)? This cannot be undone.</string>
+    <string name="junk_delete_result_title">Removal Complete</string>
     <string name="junk_delete_result_body" tools:ignore="PluralsCandidate">Removed %1$d items and freed %2$s.</string>
-    <string name="junk_delete_result_failed" tools:ignore="PluralsCandidate">%1$d items could not be deleted or failed safety validation.</string>
+    <string name="junk_delete_result_failed" tools:ignore="PluralsCandidate">%1$d items could not be deleted or failed path verification.</string>
+    <string name="junk_deleting_progress" tools:ignore="PluralsCandidate">Removing %1$d items…</string>
     <string name="junk_cat_obsolete_apks">Obsolete APKs</string>
     <string name="junk_cat_temp_logs">Temp, Log &amp; Backup Files</string>
     <string name="junk_cat_empty_folders">Empty Folders</string>
@@ -138,31 +192,84 @@
     <string name="junk_apk_newer">Newer than installed</string>
     <string name="junk_apk_not_installed">Not installed</string>
 
-    <!-- App Cache Inspector -->
-    <string name="cache_honest_notice">One-click bulk cleaning uses Cyphora\'s optional Accessibility Assistant to tap Storage &amp; cache → Clear cache in System Settings without ever touching app data. You can also tap any row manually.</string>
-    <string name="cache_permission_title">Usage Access Required</string>
-    <string name="cache_permission_body">Grant Usage Access so Cyphora can query per-app cache sizes via Android StorageStatsManager.</string>
+    <!-- Duplicate File Finder -->
+    <string name="dup_title">Duplicate Files</string>
+    <string name="dup_subtitle">Groups exact byte-identical files using size bucketing, partial hashing, and full SHA-256 verification.</string>
+    <string name="dup_scan_button">Find Duplicates</string>
+    <string name="dup_scanning_progress" tools:ignore="PluralsCandidate">Comparing %1$d candidate files…</string>
+    <string name="dup_empty_title">No duplicates found</string>
+    <string name="dup_empty_body">All checked files in shared storage have unique content.</string>
+    <string name="dup_found_summary" tools:ignore="PluralsCandidate">%1$d duplicate sets · %2$s reclaimable</string>
+    <string name="dup_select_copies">Select copies</string>
+    <string name="dup_keep_badge">Keep</string>
+
+    <!-- Large File Explorer -->
+    <string name="large_title">Large Files (25 MB+)</string>
+    <string name="large_subtitle">Finds large videos, APK archives, backups, and documents across shared storage.</string>
+    <string name="large_scan_button">Scan Large Files</string>
+    <string name="large_scanning_progress" tools:ignore="PluralsCandidate">Scanned %1$d large files…</string>
+    <string name="large_empty_title">No files over 25 MB</string>
+    <string name="large_empty_body">Nothing in this category exceeds the 25 MB threshold.</string>
+    <string name="large_kind_video">Videos</string>
+    <string name="large_kind_archive">APKs &amp; Archives</string>
+    <string name="large_kind_doc">Documents</string>
+    <string name="large_kind_audio">Audio</string>
+
+    <!-- Messenger Media Cleaner -->
+    <string name="msg_title">WhatsApp &amp; Telegram Media</string>
+    <string name="msg_subtitle">Review cached .Statuses, Sent copies, Voice Notes, and downloaded media folders.</string>
+    <string name="msg_scan_button">Scan Messenger Folders</string>
+    <string name="msg_scanning_progress" tools:ignore="PluralsCandidate">Found %1$d media items…</string>
+    <string name="msg_empty_title">No messenger media found</string>
+    <string name="msg_empty_body">No accessible WhatsApp or Telegram media files were found in shared storage.</string>
+    <string name="msg_cat_wa_voice">Voice Notes</string>
+    <string name="msg_cat_wa_status">.Statuses</string>
+    <string name="msg_cat_wa_sent">Sent Copies</string>
+    <string name="msg_cat_wa_media">WhatsApp Media</string>
+    <string name="msg_cat_tg_media">Telegram Media</string>
+    <string name="msg_cat_tg_docs">Telegram Docs</string>
+
+    <!-- App Cache Cleaner (Shizuku + Accessibility Hybrid) -->
+    <string name="shizuku_mode_title">Shizuku Power Mode</string>
+    <string name="shizuku_status_ready">Ready</string>
+    <string name="shizuku_status_permission">Permission Needed</string>
+    <string name="shizuku_status_stopped">Service Stopped</string>
+    <string name="shizuku_status_missing">Not Installed</string>
+    <string name="shizuku_ready_desc">Clears all reclaimable app caches in one instant IPC call without opening Settings screens.</string>
+    <string name="shizuku_permission_desc">Shizuku is running. Allow Cyphora to access Shizuku for instant cache trimming.</string>
+    <string name="shizuku_stopped_desc">Start the Shizuku service in the Shizuku app (Wireless Debugging or ADB) to enable instant clearing.</string>
+    <string name="shizuku_missing_desc">Optional: install Shizuku for instant bulk cache clearing without Accessibility automation.</string>
+    <string name="shizuku_instant_clear_cta">Instant Clear (Shizuku)</string>
+    <string name="shizuku_clear_amount">Instant Clear %1$s</string>
+    <string name="shizuku_grant_button">Allow Shizuku</string>
+    <string name="shizuku_open_app">Open Shizuku</string>
+    <string name="shizuku_get_app">Install Shizuku</string>
+    <string name="shizuku_result_success_title">Instant Cache Clean Complete</string>
+    <string name="shizuku_result_failed_title">Shizuku Clean Failed</string>
+    <string name="shizuku_result_freed" tools:ignore="PluralsCandidate">Freed %1$s across app caches (%2$d apps retain small active caches).</string>
+
+    <string name="cache_assistant_header">Accessibility Fallback Assistant</string>
+    <string name="cache_assistant_ready">Enabled for automated Settings cache clearing</string>
+    <string name="cache_assistant_setup_hint">Use if Shizuku is unavailable to auto-tap Clear cache</string>
+    <string name="cache_permission_title">Usage Access Needed</string>
+    <string name="cache_permission_body">Grant Usage Access so Cyphora can read per-app cache totals via StorageStatsManager.</string>
     <string name="cache_rationale_title">Usage Access Disclosure</string>
-    <string name="cache_rationale_body">Cyphora uses PACKAGE_USAGE_STATS strictly on-device to read StorageStatsManager cache byte totals for installed applications.\n\nNo usage telemetry is recorded or transmitted.</string>
+    <string name="cache_rationale_body">Cyphora uses PACKAGE_USAGE_STATS strictly locally to query app size and cache metrics from StorageStatsManager.\n\nZero telemetry is logged or sent off device.</string>
     <string name="cache_total_header">Total App Cache</string>
-    <string name="cache_selected_summary" tools:ignore="PluralsCandidate">%1$d of %2$d apps selected · %3$s</string>
+    <string name="cache_selected_summary" tools:ignore="PluralsCandidate">%1$d of %2$d selected · %3$s</string>
     <string name="cache_select_all">Select all</string>
-    <string name="cache_clear_all_cta">One-Click Clear (%1$s)</string>
-    <string name="cache_system_quick_clear">System Cache Quick Clear</string>
-    <string name="cache_assistant_ready">One-Click Assistant Ready</string>
-    <string name="cache_assistant_setup">Enable One-Click Assistant</string>
-    <string name="cache_assistant_rationale_title">One-Click Cache Assistant Disclosure</string>
-    <string name="cache_assistant_rationale_body">To clear all selected app caches in one click instead of opening each app manually, enable Cyphora Cache Assistant in Accessibility Settings.\n\n• Active ONLY while a bulk clean runs.\n• Only taps \"Storage &amp; cache\" and \"Clear cache\".\n• Never taps \"Clear data\", \"Clear storage\", or \"Uninstall\".\n• Returns to Cyphora automatically when finished.</string>
-    <string name="cache_running_title">Clearing App Caches…</string>
+    <string name="cache_clear_all_cta">Clear (%1$s)</string>
+    <string name="cache_assistant_rationale_title">Cache Assistant Disclosure</string>
+    <string name="cache_assistant_rationale_body">To clear caches automatically without Shizuku, enable Cyphora Cache Assistant in Accessibility Settings.\n\n• Runs only when you tap Clear.\n• Only taps \"Storage &amp; cache\" and \"Clear cache\".\n• Never taps \"Clear data\" or \"Uninstall\".</string>
+    <string name="cache_running_title">Clearing Caches…</string>
     <string name="cache_running_progress" tools:ignore="PluralsCandidate">App %1$d of %2$d · %3$s</string>
-    <string name="cache_running_stats" tools:ignore="PluralsCandidate">%1$d cleared · %2$d skipped</string>
-    <string name="cache_completed_title">Bulk Cache Clean Complete</string>
+    <string name="cache_completed_title">Cache Clean Complete</string>
     <string name="cache_completed_cancelled">Cache Clean Stopped Early</string>
-    <string name="cache_completed_body" tools:ignore="PluralsCandidate">Freed %1$s across %2$d apps (%3$d skipped or already empty).</string>
+    <string name="cache_completed_body" tools:ignore="PluralsCandidate">Freed %1$s across %2$d apps (%3$d skipped).</string>
     <string name="cache_empty">No apps with measurable cache found.</string>
     <string name="cache_row_subtitle">Cache: %1$s · App &amp; Data: %2$s</string>
-    <string name="accessibility_service_label">Cyphora One-Click Cache Assistant</string>
-    <string name="accessibility_service_description">Automates tapping System Settings → Storage &amp; cache → Clear cache only during user-initiated one-click cache cleaning. Never collects screen content or clears app data.</string>
+    <string name="accessibility_service_label">Cyphora Cache Assistant</string>
+    <string name="accessibility_service_description">Automates tapping System Settings → Storage &amp; cache → Clear cache only during user-initiated cache clearing.</string>
 
     <!-- Permission Auditor -->
     <string name="auditor_filter_all">All</string>
@@ -174,40 +281,51 @@
     <string name="auditor_group_call_log">Call Log</string>
     <string name="auditor_group_overlay">Overlay</string>
     <string name="auditor_group_accessibility">Accessibility</string>
-    <string name="auditor_empty">No non-system apps match this permission filter.</string>
+    <string name="auditor_empty">No user apps match this filter.</string>
     <string name="auditor_risk_score">Risk %1$d</string>
 
     <!-- Scan History -->
     <string name="history_clear_all">Clear All</string>
     <string name="history_clear_confirm_title">Clear Scan History</string>
-    <string name="history_clear_confirm_body">Delete all recorded scan history entries from the local database?</string>
+    <string name="history_clear_confirm_body">Remove all saved scan records from the local Room database?</string>
     <string name="history_empty_title">No scan history yet</string>
-    <string name="history_empty_body">Completed Smart Scans, manual scans, and scheduled scans will appear here.</string>
-    <string name="history_item_details" tools:ignore="PluralsCandidate">%1$d apps · %2$d findings · %3$s junk found</string>
+    <string name="history_empty_body">Completed Smart Scans, manual checks, and scheduled runs appear here.</string>
+    <string name="history_item_details" tools:ignore="PluralsCandidate">%1$d apps · %2$d findings · %3$s junk</string>
     <string name="history_item_cleaned">Cleaned %1$s</string>
     <string name="history_score_chip">Score %1$d</string>
     <string name="scan_type_smart">Smart Scan</string>
     <string name="scan_type_apps">App Scan</string>
     <string name="scan_type_junk">Junk Scan</string>
-    <string name="scan_type_scheduled">Scheduled Scan</string>
-    <string name="scan_type_realtime">Real-Time Check</string>
+    <string name="scan_type_scheduled">Scheduled</string>
+    <string name="scan_type_realtime">Install Check</string>
 
-    <!-- Settings & About -->
-    <string name="settings_protection_section">Protection</string>
-    <string name="settings_realtime_title">Real-time protection</string>
-    <string name="settings_realtime_subtitle">Runs a low-priority foreground shield to scan newly installed apps via dynamic ACTION_PACKAGE_ADDED monitoring.</string>
-    <string name="settings_scheduled_title">Scheduled background scan</string>
-    <string name="settings_scheduled_subtitle">Periodically checks apps when battery is not low and alerts only on new findings.</string>
-    <string name="settings_interval_label">Scan cadence</string>
-    <string name="interval_12h">Every 12 hours</string>
-    <string name="interval_24h">Every 24 hours</string>
+    <!-- Settings & Offline Intelligence -->
+    <string name="settings_intel_section">Offline Threat Intelligence</string>
+    <string name="settings_intel_verified_title">ECDSA P-256 Verified</string>
+    <string name="settings_intel_stats" tools:ignore="PluralsCandidate">%1$d SHA-256 hashes · %2$d YARA rules · ML v%3$d (%4$d features)\nUpdated %5$s</string>
+    <string name="settings_intel_source_bundled">Bundled</string>
+    <string name="settings_intel_source_imported">Local import</string>
+    <string name="settings_import_bundle_button">Import Signed Bundle (.json)</string>
+    <string name="settings_import_success">Updated local threat intelligence to v%1$d (%2$s).</string>
+    <string name="settings_import_failed">Bundle verification failed.</string>
+
+    <string name="settings_protection_section">Protection &amp; Appearance</string>
+    <string name="settings_realtime_title">Install Guard</string>
+    <string name="settings_realtime_subtitle">Monitors newly installed apps via foreground service and ACTION_PACKAGE_ADDED.</string>
+    <string name="settings_scheduled_title">Scheduled Background Scan</string>
+    <string name="settings_scheduled_subtitle">Periodically checks apps on healthy battery and alerts on new findings.</string>
+    <string name="settings_interval_label">Cadence</string>
+    <string name="interval_12h">12 hours</string>
+    <string name="interval_24h">24 hours</string>
     <string name="interval_weekly">Weekly</string>
-    <string name="settings_whitelist_section">Trusted Apps (%1$d)</string>
-    <string name="settings_whitelist_empty">No trusted apps whitelisted. Whitelisted packages are excluded from threats and health score deductions.</string>
+    <string name="settings_dynamic_color_title">Wallpaper Dynamic Color</string>
+    <string name="settings_dynamic_color_sub">Blend Material You wallpaper colors instead of matte carbon surfaces.</string>
+    <string name="settings_whitelist_section" tools:ignore="PluralsCandidate">Trusted Apps (%1$d)</string>
+    <string name="settings_whitelist_empty">No trusted apps listed. Trusted packages are excluded from findings and health deductions.</string>
     <string name="settings_about_section">About Cyphora</string>
-    <string name="settings_about_version">App version: %1$s (Package: %2$s)</string>
-    <string name="settings_about_sig_db">Bundled signature DB: v%1$d (Updated %2$s)</string>
-    <string name="settings_about_seed_notice">Notice: The bundled threats.json signature list is a replaceable seed dataset for offline demonstration and heuristic verification—not a full commercial antivirus signature feed. For diagnostics, the standard EICAR test SHA-256 signature is included.</string>
-    <string name="settings_about_offline_notice">Zero-network privacy: Cyphora declares no INTERNET permission. All scanning, hashing, and storage analytics run 100% locally on your device.</string>
-    <string name="settings_service_failed">Could not start foreground protection service due to OS background restriction.</string>
+    <string name="settings_about_version">Version %1$s (%2$s)</string>
+    <string name="settings_about_sig_db">Active threat bundle: v%1$d (%2$s)</string>
+    <string name="settings_about_seed_notice">Transparency: Cyphora ships with an ECDSA-verified seed signature list, DEX/Manifest YARA rules, and a calibrated local logistic classifier—not a live cloud antivirus feed. Standard EICAR hash and YARA test strings are included for offline verification.</string>
+    <string name="settings_about_offline_notice">Offline by design: zero INTERNET permission. Every signature check, YARA scan, ML score, and storage cleanup stays strictly on your device.</string>
+    <string name="settings_service_failed">Unable to start Install Guard foreground service under OS background limits.</string>
 </resources>

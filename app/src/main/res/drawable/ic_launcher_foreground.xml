@@ -1,69 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <!-- Outer metallic cyber shield -->
-    <path android:pathData="M54,20 L27,31.5 V52.5 C27,70.2 38.6,85.2 54,90 C69.4,85.2 81,70.2 81,52.5 V31.5 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="78"
-                android:endY="86"
-                android:startX="30"
-                android:startY="22"
-                android:type="linear">
-                <item android:color="#FF818CF8" android:offset="0" />
-                <item android:color="#FF22D3EE" android:offset="0.55" />
-                <item android:color="#FF34D399" android:offset="1" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Inner dark obsidian core -->
-    <path android:pathData="M54,25.5 L32,35 V52 C32,67 41.4,79.6 54,84 C66.6,79.6 76,67 76,52 V35 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="54"
-                android:endY="84"
-                android:startX="54"
-                android:startY="25"
-                android:type="linear">
-                <item android:color="#FF090E21" android:offset="0" />
-                <item android:color="#FF152044" android:offset="1" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Top bevel highlight -->
     <path
-        android:fillAlpha="0.22"
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M54,25.5 L32,35 V44 C41,37 64,34 76,39 V35 Z" />
-
-    <!-- Stylized geometric 'C' cyber mark -->
+        android:fillColor="#F2F5F8"
+        android:pathData="M74,39 L54,27 L30,40 L30,68 L54,81 L74,69 L68,60 L54,69 L40,61 L40,47 L54,39 L68,48 Z" />
     <path
-        android:fillColor="#00000000"
-        android:pathData="M63.5,44.5 A13.5,13.5 0 1,0 63.5,63.5"
-        android:strokeLineCap="round"
-        android:strokeWidth="5.5">
-        <aapt:attr name="android:strokeColor">
-            <gradient
-                android:endX="66"
-                android:endY="66"
-                android:startX="40"
-                android:startY="40"
-                android:type="linear">
-                <item android:color="#FFA5B4FC" android:offset="0" />
-                <item android:color="#FF22D3EE" android:offset="0.55" />
-                <item android:color="#FF34D399" android:offset="1" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Center security core diamond -->
-    <path
-        android:fillColor="#FF67E8F9"
-        android:pathData="M55,49 L60,54 L55,59 L50,54 Z" />
+        android:fillColor="#1BB87E"
+        android:pathData="M63,45 L73,54 L63,63 L53,54 Z" />
 </vector>
