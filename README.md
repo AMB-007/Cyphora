@@ -8,7 +8,7 @@
 [![MinSDK](https://img.shields.io/badge/Min%20SDK-26%20(Android%208.0)-006B5E?style=for-the-badge)](https://developer.android.com/tools/releases/platforms)
 [![TargetSDK](https://img.shields.io/badge/Target%20SDK-35%20(Android%2015)-0F766E?style=for-the-badge)](https://developer.android.com/tools/releases/platforms)
 [![Privacy](https://img.shields.io/badge/Network-100%25%20Offline%20(No%20INTERNET)-15803D?style=for-the-badge&logo=shield&logoColor=white)](#-zero-network-privacy)
-[![Tests](https://img.shields.io/badge/Unit%20Tests-24%20Passing-2563EB?style=for-the-badge&logo=junit5&logoColor=white)](#-verification--testing)
+[![Tests](https://img.shields.io/badge/Unit%20Tests-25%20Passing-2563EB?style=for-the-badge&logo=junit5&logoColor=white)](#-verification--testing)
 [![Lint](https://img.shields.io/badge/Android%20Lint-0%20Errors-16A34A?style=for-the-badge&logo=checkmarx&logoColor=white)](#-verification--testing)
 
 <p>
@@ -25,7 +25,7 @@
 
 Modern Android devices accumulate sideloaded APKs, hidden background utilities requesting sensitive permissions, leftover `.apk` installers, `.tmp`/`.log`/`.bak` debris, and bloated thumbnail caches. **Cyphora** brings security auditing and safe storage cleanup into one unified Material 3 interface:
 
-- **Security Health Dashboard**: Displays an animated 0–100 health score gauge backed by a transparent, deterministic penalty model and launches sequential **Smart Scans** across installed apps and shared storage.
+- **4-Hub Segmented Architecture**: Organized into **Shield** (Horizontal Hero Status & Spotlight Action Deck), **Security** (`Threat Scan` | `Permissions` | `Trusted`), **Optimizer** (`App Caches` | `Junk Files`), and **Control** (`Protection` | `History`) with a floating pill bottom bar.
 - **On-Device Malware & Heuristic Scanner**: Computes streaming SHA-256 digests over base and split APKs (`Semaphore(4)` bounded parallelism) and evaluates sideloading, hidden launcher icons, active Device Admins, and dangerous Accessibility + Overlay + SMS permission combinations.
 - **Safe Storage & Junk Cleaner**: Walks `/storage/emulated/0` iteratively (never following symlinks, skipping `/Android/data` and `/Android/obb`), categorizes reclaimable junk across 4 categories, and enforces strict canonical-path safety checks + MediaStore fallback deletion across user-accessible directories including `/Android/media`.
 - **One-Click App Cache Cleaner**: Queries `StorageStatsManager` via Usage Access to rank apps by cache size and provides **One-Click Bulk Cache Clearing** via Cyphora's opt-in `CacheCleanerAccessibilityService` (plus `ACTION_CLEAR_APP_CACHE` system shortcut when available and single-tap App Info links).
@@ -157,7 +157,7 @@ adb install -r Cyphora.apk
    ```bash
    ./gradlew assembleDebug
    ```
-3. Run all unit tests (`24` tests across 8 suites):
+3. Run all unit tests (`25` tests across 8 suites):
    ```bash
    ./gradlew testDebugUnitTest
    ```
@@ -177,14 +177,14 @@ adb install -r Cyphora.apk
 - **`./gradlew assembleDebug`**: Passed (`Cyphora.apk` generated in project root).
 - **`./gradlew assembleRelease`**: Passed (verified R8 full shrinking, `proguard-rules.pro`, and `lintVitalRelease`).
 - **`./gradlew lintDebug`**: Passed with **0 errors**.
-- **`./gradlew testDebugUnitTest`**: **24 / 24 unit tests passed**:
+- **`./gradlew testDebugUnitTest`**: **25 / 25 unit tests passed**:
   - `CalculateHealthScoreUseCaseTest` (5 tests) — score penalties, whitelist exclusion, linear junk scaling, 7-day staleness, clamping
   - `AppThreatEvaluatorTest` (5 tests) — known hash match, Accessibility+Overlay/SMS combos (enabled vs disabled), device admin, hidden icon heuristics, system/self/whitelist exclusions
   - `HashCalculatorTest` (4 tests) — empty vector, EICAR vector, >8 KB streaming, base + split APKs
   - `SafeFileDeleterTest` (3 tests) — latest-scan allowlist, traversal guard, `/Android/media` cleanup vs `/Android/data` & `/Android/obb` protection, bottom-up removal
+  - `CacheCleanerCoordinatorTest` (3 tests) — safe Clear Cache / confirmation label matching and rejection of destructive data/storage buttons
   - `AppDatabaseDaoTest` (2 tests, Robolectric SDK 35) — in-memory Room `WhitelistDao` & `ScanHistoryDao`
   - `JunkCategorizerTest` (2 tests) — APK statuses, `.tmp`/`.log`/`.bak`, `.thumbnails`, bottom-up empty folder rules
-  - `CacheCleanerCoordinatorTest` (2 tests) — safe Clear Cache label matching and rejection of destructive data/storage buttons
   - `ThreatSignatureMatcherTest` (1 test) — `threats.json` parsing & O(1) case-insensitive lookup
 
 ---
