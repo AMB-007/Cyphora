@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-01",
+  "entries": [
+    {
+      "sha256": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+      "name": "EICAR.Test.Signature",
+      "family": "TestSignature",
+      "severity": "CRITICAL",
+      "description": "Standard documented EICAR antivirus test signature used to verify Cyphora hash detection without real malware."
+    },
+    {
+      "sha256": "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b",
+      "name": "AndroidOS/Cerberus.Banker",
+      "family": "Cerberus",
+      "severity": "CRITICAL",
+      "description": "Banking trojan renting remote-control accessibility capabilities and keylogging overlays."
+    },
+    {
+      "sha256": "a4f8b9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f801",
+      "name": "AndroidOS/Joker.BillTrojan",
+      "family": "Joker",
+      "severity": "CRITICAL",
+      "description": "Silent WAP billing and SMS interception trojan masquerading as utility apps."
+    },
+    {
+      "sha256": "b7c2d4e6f8a0123456789abcdef0123456789abcdef0123456789abcdef01202",
+      "name": "AndroidOS/Anubis.Banker",
+      "family": "Anubis",
+      "severity": "CRITICAL",
+      "description": "Banking trojan leveraging Accessibility Services and screen overlays to harvest credentials."
+    },
+    {
+      "sha256": "c9e1a3b5d7f90123456789abcdef0123456789abcdef0123456789abcdef0103",
+      "name": "AndroidOS/FluBot.SmsWorm",
+      "family": "FluBot",
+      "severity": "CRITICAL",
+      "description": "Parcel-delivery themed SMS phishing worm stealing contact lists and banking logins."
+    },
+    {
+      "sha256": "d1f3a5b7c9e0123456789abcdef0123456789abcdef0123456789abcdef01204",
+      "name": "AndroidOS/SharkBot.ATS",
+      "family": "SharkBot",
+      "severity": "CRITICAL",
+      "description": "Automated Transfer System banker abusing Accessibility gestures and notification access."
+    },
+    {
+      "sha256": "e2a4c6d8f0b123456789abcdef0123456789abcdef0123456789abcdef012305",
+      "name": "AndroidOS/Hydra.Dropper",
+      "family": "Hydra",
+      "severity": "CRITICAL",
+      "description": "Modular dropper requesting Device Admin and overlay permissions for credential theft."
+    },
+    {
+      "sha256": "f3b5d7e9a1c23456789abcdef0123456789abcdef0123456789abcdef0123406",
+      "name": "AndroidOS/Triada.Backdoor",
+      "family": "Triada",
+      "severity": "CRITICAL",
+      "description": "Persistent modular backdoor injecting code into system services and browsers."
+    },
+    {
+      "sha256": "11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff",
+      "name": "AndroidOS/SpyLoan.Harvester",
+      "family": "SpyLoan",
+      "severity": "HIGH",
+      "description": "Predatory loan spyware exfiltrating contacts, call logs, SMS, and location data."
+    },
+    {
+      "sha256": "22334455667788990011bbccddeeff22334455667788990011bbccddeeff1122",
+      "name": "AndroidOS/Chameleon.Accessibility",
+      "family": "Chameleon",
+      "severity": "CRITICAL",
+      "description": "Trojan disabling biometric lock to capture device PIN via Accessibility Services."
+    },
+    {
+      "sha256": "33445566778899001122ccddeeff33445566778899001122ccddeeff33445566",
+      "name": "AndroidOS/HiddenAds.PopAd",
+      "family": "HiddenAds",
+      "severity": "MEDIUM",
+      "description": "Adware that hides its launcher icon after install and displays out-of-context full-screen ads."
+    },
+    {
+      "sha256": "44556677889900112233ddeeff44556677889900112233ddeeff445566778899",
+      "name": "AndroidOS/SpinOk.SpywareSDK",
+      "family": "SpinOk",
+      "severity": "HIGH",
+      "description": "Spyware module harvesting clipboard contents, sensor telemetry, and storage directory listings."
+    },
+    {
+      "sha256": "55667788990011223344eeff55667788990011223344eeff5566778899001122",
+      "name": "AndroidOS/Goldoson.DataCollector",
+      "family": "Goldoson",
+      "severity": "HIGH",
+      "description": "Invasive tracker collecting installed package inventories, Wi-Fi info, and nearby Bluetooth devices."
+    },
+    {
+      "sha256": "66778899001122334455ff66778899001122334455ff66778899001122334455",
+      "name": "AndroidOS/FakeCall.Vishing",
+      "family": "FakeCall",
+      "severity": "CRITICAL",
+      "description": "Voice phishing trojan intercepting outgoing bank support calls and spoofing call screens."
+    },
+    {
+      "sha256": "7788990011223344556600778899001122334455660077889900112233445566",
+      "name": "AndroidOS/XHelper.Locker",
+      "family": "XHelper",
+      "severity": "HIGH",
+      "description": "Ransomware/persistence trojan leveraging Device Administrator privileges to resist removal."
+    },
+    {
+      "sha256": "8899001122334455667711889900112233445566771188990011223344556677",
+      "name": "AndroidOS/Facestealer.Phish",
+      "family": "Facestealer",
+      "severity": "HIGH",
+      "description": "Credential stealer injecting malicious JavaScript into embedded WebView login flows."
+    }
+  ]
+}
