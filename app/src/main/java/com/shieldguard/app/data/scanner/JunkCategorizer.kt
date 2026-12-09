@@ -212,11 +212,26 @@ class JunkCategorizer @Inject constructor(
             "recordings",
         )
 
+        fun isRestrictedAndroidSystemSubtree(rootDir: File, target: File): Boolean {
+            val rootPath = runCatching { rootDir.canonicalFile.toPath() }.getOrNull() ?: return true
+            val targetPath = runCatching { target.canonicalFile.toPath() }.getOrNull() ?: return true
+            if (!targetPath.startsWith(rootPath)) return true
+            val relative = rootPath.relativize(targetPath)
+            if (relative.nameCount == 0) return true
+            val firstSegment = relative.getName(0).toString().lowercase(Locale.ROOT)
+            if (firstSegment != "android") return false
+            if (relative.nameCount == 1) return true
+            val secondSegment = relative.getName(1).toString().lowercase(Locale.ROOT)
+            return secondSegment == "data" || secondSegment == "obb"
+        }
+
         fun isProtectedStandardDirectory(rootDir: File, targetDir: File): Boolean {
             val rootPath = runCatching { rootDir.canonicalFile.toPath() }.getOrNull() ?: return true
             val targetPath = runCatching { targetDir.canonicalFile.toPath() }.getOrNull() ?: return true
             if (targetPath == rootPath) return true
             if (!targetPath.startsWith(rootPath)) return true
+            if (isRestrictedAndroidSystemSubtree(rootDir, targetDir)) return true
+
             val relative = rootPath.relativize(targetPath)
             if (relative.nameCount == 0) return true
             val firstSegment = relative.getName(0).toString().lowercase(Locale.ROOT)
@@ -224,7 +239,12 @@ class JunkCategorizer @Inject constructor(
                 return true
             }
             if (firstSegment == "android") {
-                return true
+                val secondSegment = relative.getName(1).toString().lowercase(Locale.ROOT)
+                // Protect /Android/media and top-level /Android/media/<pkg> roots themselves,
+                // while allowing junk cleanup of files/subfolders inside them.
+                if (secondSegment == "media" && relative.nameCount <= 3) {
+                    return true
+                }
             }
             return false
         }

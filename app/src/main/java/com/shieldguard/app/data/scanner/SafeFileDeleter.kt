@@ -2,6 +2,7 @@ package com.shieldguard.app.data.scanner
 
 import android.content.Context
 import android.media.MediaScannerConnection
+import android.provider.MediaStore
 import com.shieldguard.app.di.IoDispatcher
 import com.shieldguard.app.domain.model.DeleteReport
 import com.shieldguard.app.domain.model.JunkCategory
@@ -14,8 +15,9 @@ import java.nio.file.Files
 import javax.inject.Inject
 import javax.inject.Singleton
 
-fun interface MediaScanNotifier {
+interface MediaScanNotifier {
     fun notifyDeletedPaths(paths: List<String>)
+    fun deleteViaMediaStoreFallback(file: File): Boolean = false
 }
 
 @Singleton
@@ -33,6 +35,19 @@ class AndroidMediaScanNotifier @Inject constructor(
             )
         }
     }
+
+    @Suppress("DEPRECATION")
+    override fun deleteViaMediaStoreFallback(file: File): Boolean {
+        return runCatching {
+            val uri = MediaStore.Files.getContentUri("external")
+            val rowsDeleted = context.contentResolver.delete(
+                uri,
+                "${MediaStore.MediaColumns.DATA} = ?",
+                arrayOf(file.absolutePath),
+            )
+            rowsDeleted > 0 || !file.exists()
+        }.getOrDefault(false)
+    }
 }
 
 /**
@@ -42,7 +57,9 @@ class AndroidMediaScanNotifier @Inject constructor(
  * 1. Only paths present in [allowedScannedPaths] from the latest scan are eligible.
  * 2. Symbolic links are never followed or deleted.
  * 3. Every path is canonicalized and verified to sit strictly inside [storageRoot].
- * 4. Protected standard directories are never deleted.
+ * 4. `/Android/data` and `/Android/obb` subtrees are strictly forbidden; protected standard
+ *    directories are never deleted as empty folders (while junk files inside user-accessible
+ *    subfolders such as `/Android/media/...` or `/Download/...` may be removed).
  * 5. Regular files are deleted before directories, and empty directories are deleted bottom-up.
  */
 @Singleton
@@ -76,7 +93,7 @@ class SafeFileDeleter @Inject constructor(
                 runCatching { File(item.path).canonicalPath.length }.getOrDefault(item.path.length)
             }
 
-        fun validateTarget(item: JunkItem): File? {
+        fun validateTarget(item: JunkItem, expectDirectory: Boolean): File? {
             if (item.path !in allowedScannedPaths) return null
             val target = File(item.path)
             if (!target.exists()) return null
@@ -86,21 +103,32 @@ class SafeFileDeleter @Inject constructor(
             val canonicalTarget = runCatching { target.canonicalFile }.getOrNull() ?: return null
             val canonicalPath = canonicalTarget.toPath()
             if (canonicalPath == rootPath || !canonicalPath.startsWith(rootPath)) return null
-            if (JunkCategorizer.isProtectedStandardDirectory(canonicalRoot, canonicalTarget)) {
+
+            if (JunkCategorizer.isRestrictedAndroidSystemSubtree(canonicalRoot, canonicalTarget)) {
+                return null
+            }
+            if (expectDirectory &&
+                JunkCategorizer.isProtectedStandardDirectory(canonicalRoot, canonicalTarget)
+            ) {
                 return null
             }
             return canonicalTarget
         }
 
         for (item in filesFirst) {
-            val validated = validateTarget(item)
+            val validated = validateTarget(item, expectDirectory = false)
             if (validated == null || validated.isDirectory) {
                 failedItems += item.path
                 continue
             }
             val sizeBeforeDelete = runCatching { validated.length() }.getOrDefault(item.sizeBytes)
-            val deleted = runCatching { validated.delete() }.getOrDefault(false)
-            if (deleted) {
+            val deleted = runCatching {
+                validated.delete() ||
+                    runCatching { Files.deleteIfExists(validated.toPath()) }.getOrDefault(false) ||
+                    mediaScanNotifier.deleteViaMediaStoreFallback(validated)
+            }.getOrDefault(false)
+
+            if (deleted && !validated.exists()) {
                 deletedCount++
                 freedBytes += sizeBeforeDelete
                 deletedMediaPaths += validated.absolutePath
@@ -110,7 +138,7 @@ class SafeFileDeleter @Inject constructor(
         }
 
         for (item in dirsBottomUp) {
-            val validated = validateTarget(item)
+            val validated = validateTarget(item, expectDirectory = true)
             if (validated == null || !validated.isDirectory) {
                 failedItems += item.path
                 continue
@@ -120,8 +148,11 @@ class SafeFileDeleter @Inject constructor(
                 failedItems += item.path
                 continue
             }
-            val deleted = runCatching { validated.delete() }.getOrDefault(false)
-            if (deleted) {
+            val deleted = runCatching {
+                validated.delete() ||
+                    runCatching { Files.deleteIfExists(validated.toPath()) }.getOrDefault(false)
+            }.getOrDefault(false)
+            if (deleted && !validated.exists()) {
                 deletedCount++
             } else {
                 failedItems += item.path
