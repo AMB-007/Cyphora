@@ -541,7 +541,13 @@ fun JunkCleanerScreen(
                                     .clip(RoundedCornerShape(50))
                                     .background(MaterialTheme.colorScheme.surfaceVariant),
                             ) {
-                                JunkCategory.entries.forEach { cat ->
+                                val standardCategories = listOf(
+                                    JunkCategory.OBSOLETE_APKS,
+                                    JunkCategory.TEMP_LOG_BACKUP,
+                                    JunkCategory.THUMBNAILS,
+                                    JunkCategory.EMPTY_FOLDERS,
+                                )
+                                standardCategories.forEach { cat ->
                                     val catBytes = groupedByCategory[cat]?.sumOf { it.sizeBytes } ?: 0L
                                     val weight = (catBytes.toFloat() / totalBytes.toFloat())
                                     if (weight > 0.01f) {
@@ -550,6 +556,7 @@ fun JunkCleanerScreen(
                                             JunkCategory.TEMP_LOG_BACKUP -> MaterialTheme.colorScheme.secondary
                                             JunkCategory.THUMBNAILS -> MaterialTheme.colorScheme.tertiary
                                             JunkCategory.EMPTY_FOLDERS -> MaterialTheme.colorScheme.outline
+                                            else -> MaterialTheme.colorScheme.outlineVariant
                                         }
                                         Box(
                                             modifier = Modifier
@@ -563,7 +570,12 @@ fun JunkCleanerScreen(
                         }
 
                         // Flattened lazy category headers + lazy item rows (zero O(N) layout spikes)
-                        JunkCategory.entries.forEach { category ->
+                        listOf(
+                            JunkCategory.OBSOLETE_APKS,
+                            JunkCategory.TEMP_LOG_BACKUP,
+                            JunkCategory.THUMBNAILS,
+                            JunkCategory.EMPTY_FOLDERS,
+                        ).forEach { category ->
                             val categoryItems = groupedByCategory[category].orEmpty()
                             if (categoryItems.isNotEmpty()) {
                                 val isExpanded = expandedCategories[category] == true
@@ -651,18 +663,21 @@ private fun JunkCategoryHeaderCard(
         JunkCategory.TEMP_LOG_BACKUP -> stringResource(R.string.junk_cat_temp_logs)
         JunkCategory.EMPTY_FOLDERS -> stringResource(R.string.junk_cat_empty_folders)
         JunkCategory.THUMBNAILS -> stringResource(R.string.junk_cat_thumbnails)
+        else -> category.name
     }
     val categoryIcon = when (category) {
         JunkCategory.OBSOLETE_APKS -> Icons.Rounded.Android
         JunkCategory.TEMP_LOG_BACKUP -> Icons.Rounded.Description
         JunkCategory.EMPTY_FOLDERS -> Icons.Rounded.FolderOff
         JunkCategory.THUMBNAILS -> Icons.Rounded.PhotoLibrary
+        else -> Icons.Rounded.FolderOpen
     }
     val iconTint = when (category) {
         JunkCategory.OBSOLETE_APKS -> MaterialTheme.colorScheme.primary
         JunkCategory.TEMP_LOG_BACKUP -> MaterialTheme.colorScheme.secondary
         JunkCategory.EMPTY_FOLDERS -> MaterialTheme.colorScheme.tertiary
         JunkCategory.THUMBNAILS -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     val totalBytes = items.sumOf { it.sizeBytes }

@@ -47,6 +47,7 @@ import com.shieldguard.app.R
 import com.shieldguard.app.domain.model.ScanType
 import com.shieldguard.app.ui.components.formatBytes
 import com.shieldguard.app.ui.components.formatDateTime
+import com.shieldguard.app.ui.theme.LocalCyphoraColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,10 +92,10 @@ fun ScanHistoryScreen(
             contentAlignment = Alignment.Center,
         ) {
             OutlinedCard(
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, LocalCyphoraColors.current.hairline),
                 colors = CardDefaults.outlinedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    containerColor = MaterialTheme.colorScheme.surface,
                 ),
             ) {
                 Column(
@@ -173,10 +174,10 @@ fun ScanHistoryScreen(
                     ScanType.REALTIME_PACKAGE -> stringResource(R.string.scan_type_realtime)
                 }
                 OutlinedCard(
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, LocalCyphoraColors.current.hairline),
                     colors = CardDefaults.outlinedCardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = MaterialTheme.colorScheme.surface,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -196,7 +197,7 @@ fun ScanHistoryScreen(
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(
-                                text = formatDateTime(context, record.timestamp),
+                                text = formatDateTime(record.timestamp),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

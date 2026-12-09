@@ -42,6 +42,7 @@ import com.shieldguard.app.R
 import com.shieldguard.app.domain.model.DangerousPermissionGroup
 import com.shieldguard.app.ui.components.AppIconImage
 import com.shieldguard.app.ui.components.openAppInfoSettings
+import com.shieldguard.app.ui.theme.LocalCyphoraColors
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -106,10 +107,10 @@ fun PermissionAuditorScreen(
                     key = { it.packageName },
                 ) { app ->
                     OutlinedCard(
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, LocalCyphoraColors.current.hairline),
                         colors = CardDefaults.outlinedCardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            containerColor = MaterialTheme.colorScheme.surface,
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     ) {

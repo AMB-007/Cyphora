@@ -8,8 +8,10 @@ import com.shieldguard.app.domain.model.ScanResult
 import com.shieldguard.app.domain.model.ScheduledScanInterval
 import com.shieldguard.app.domain.model.SmartScanPhase
 import com.shieldguard.app.domain.model.SmartScanProgress
+import com.shieldguard.app.domain.model.StorageBreakdown
 import com.shieldguard.app.domain.repository.PreferencesRepository
 import com.shieldguard.app.domain.usecase.GetScanHistoryUseCase
+import com.shieldguard.app.domain.usecase.GetStorageBreakdownUseCase
 import com.shieldguard.app.domain.usecase.RunSmartScanUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -40,6 +42,7 @@ data class DashboardUiState(
     val isScanning: Boolean = false,
     val scanProgress: SmartScanProgress = SmartScanProgress(SmartScanPhase.IDLE, 0f, ""),
     val lastScanResult: ScanResult? = null,
+    val storageBreakdown: StorageBreakdown? = null,
     val errorMessage: String? = null,
 )
 
@@ -50,15 +53,17 @@ sealed interface DashboardUiEvent {
 
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
-    preferencesRepository: PreferencesRepository,
+    private val preferencesRepository: PreferencesRepository,
     getScanHistoryUseCase: GetScanHistoryUseCase,
     private val runSmartScanUseCase: RunSmartScanUseCase,
+    private val getStorageBreakdownUseCase: GetStorageBreakdownUseCase,
 ) : ViewModel() {
 
     private data class ScanSessionState(
         val isScanning: Boolean = false,
         val progress: SmartScanProgress = SmartScanProgress(SmartScanPhase.IDLE, 0f, ""),
         val result: ScanResult? = null,
+        val storageBreakdown: StorageBreakdown? = null,
         val errorMessage: String? = null,
     )
 
@@ -87,6 +92,7 @@ class DashboardViewModel @Inject constructor(
             isScanning = session.isScanning,
             scanProgress = session.progress,
             lastScanResult = session.result,
+            storageBreakdown = session.storageBreakdown,
             errorMessage = session.errorMessage,
         )
     }.stateIn(
@@ -94,6 +100,21 @@ class DashboardViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = DashboardUiState(),
     )
+
+    init {
+        refreshStorageSummary()
+    }
+
+    fun refreshStorageSummary() {
+        viewModelScope.launch {
+            runCatching {
+                val latestJunk = uiState.value.lastJunkBytesFound
+                getStorageBreakdownUseCase(knownReclaimableJunkBytes = latestJunk)
+            }.onSuccess { breakdown ->
+                sessionStateFlow.update { it.copy(storageBreakdown = breakdown) }
+            }
+        }
+    }
 
     fun startSmartScan() {
         if (sessionStateFlow.value.isScanning) return
@@ -110,10 +131,14 @@ class DashboardViewModel @Inject constructor(
                 val result = runSmartScanUseCase { progress ->
                     sessionStateFlow.update { it.copy(progress = progress) }
                 }
+                val breakdown = runCatching {
+                    getStorageBreakdownUseCase(knownReclaimableJunkBytes = result.junkBytesFound)
+                }.getOrNull()
                 sessionStateFlow.update {
                     it.copy(
                         isScanning = false,
                         result = result,
+                        storageBreakdown = breakdown ?: it.storageBreakdown,
                     )
                 }
             } catch (ce: CancellationException) {

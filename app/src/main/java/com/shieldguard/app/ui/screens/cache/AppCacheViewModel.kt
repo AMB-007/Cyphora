@@ -3,9 +3,12 @@ package com.shieldguard.app.ui.screens.cache
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shieldguard.app.domain.model.AppCacheInfo
+import com.shieldguard.app.domain.model.ShizukuCacheCleanResult
+import com.shieldguard.app.domain.model.ShizukuStatus
 import com.shieldguard.app.domain.repository.JunkRepository
 import com.shieldguard.app.worker.CacheCleanerCoordinator
 import com.shieldguard.app.worker.CacheCleaningState
+import com.shieldguard.app.worker.ShizukuCacheCleaner
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +27,9 @@ data class SelectableAppCache(
 data class AppCacheUiState(
     val hasUsageAccess: Boolean = false,
     val isAssistantEnabled: Boolean = false,
+    val shizukuStatus: ShizukuStatus = ShizukuStatus.NotInstalled,
+    val isShizukuCleaning: Boolean = false,
+    val lastShizukuResult: ShizukuCacheCleanResult? = null,
     val isLoading: Boolean = false,
     val appCaches: List<SelectableAppCache> = emptyList(),
     val totalCacheBytes: Long = 0L,
@@ -37,11 +43,14 @@ data class AppCacheUiState(
 class AppCacheViewModel @Inject constructor(
     private val junkRepository: JunkRepository,
     private val cacheCleanerCoordinator: CacheCleanerCoordinator,
+    private val shizukuCacheCleaner: ShizukuCacheCleaner,
 ) : ViewModel() {
 
     private data class InternalState(
         val hasUsageAccess: Boolean = false,
         val isAssistantEnabled: Boolean = false,
+        val isShizukuCleaning: Boolean = false,
+        val lastShizukuResult: ShizukuCacheCleanResult? = null,
         val isLoading: Boolean = false,
         val rawCaches: List<AppCacheInfo> = emptyList(),
         val deselectedPackages: Set<String> = emptySet(),
@@ -58,7 +67,8 @@ class AppCacheViewModel @Inject constructor(
     val uiState: StateFlow<AppCacheUiState> = combine(
         internalState,
         cacheCleanerCoordinator.state,
-    ) { state, cleanState ->
+        shizukuCacheCleaner.status,
+    ) { state, cleanState, shizukuStatus ->
         val selectable = state.rawCaches.map { info ->
             SelectableAppCache(
                 info = info,
@@ -69,6 +79,9 @@ class AppCacheViewModel @Inject constructor(
         AppCacheUiState(
             hasUsageAccess = state.hasUsageAccess,
             isAssistantEnabled = state.isAssistantEnabled,
+            shizukuStatus = shizukuStatus,
+            isShizukuCleaning = state.isShizukuCleaning,
+            lastShizukuResult = state.lastShizukuResult,
             isLoading = state.isLoading,
             appCaches = selectable,
             totalCacheBytes = state.rawCaches.sumOf { it.cacheBytes },
@@ -84,6 +97,7 @@ class AppCacheViewModel @Inject constructor(
     )
 
     init {
+        shizukuCacheCleaner.ensureInitialized()
         refresh()
         viewModelScope.launch {
             cacheCleanerCoordinator.state.collect { cleanState ->
@@ -95,6 +109,7 @@ class AppCacheViewModel @Inject constructor(
     }
 
     fun refresh() {
+        shizukuCacheCleaner.refreshStatus()
         val usageGranted = junkRepository.hasUsageAccess()
         val assistantEnabled = cacheCleanerCoordinator.isAccessibilityAssistantEnabled()
         internalState.update {
@@ -129,6 +144,38 @@ class AppCacheViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun requestShizukuPermission() {
+        shizukuCacheCleaner.requestPermission()
+    }
+
+    fun openShizukuManager(): Boolean = shizukuCacheCleaner.launchShizukuManagerApp()
+
+    fun clearAllViaShizuku() {
+        if (internalState.value.isShizukuCleaning) return
+        viewModelScope.launch {
+            internalState.update {
+                it.copy(
+                    isShizukuCleaning = true,
+                    lastShizukuResult = null,
+                    errorMessage = null,
+                )
+            }
+            val result = shizukuCacheCleaner.clearAllAppCachesInstant()
+            internalState.update {
+                it.copy(
+                    isShizukuCleaning = false,
+                    lastShizukuResult = result,
+                    errorMessage = if (!result.success) result.message else null,
+                )
+            }
+            refresh()
+        }
+    }
+
+    fun dismissShizukuResult() {
+        internalState.update { it.copy(lastShizukuResult = null) }
     }
 
     fun togglePackageSelection(packageName: String) {
