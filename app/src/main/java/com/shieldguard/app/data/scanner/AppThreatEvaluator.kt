@@ -5,19 +5,32 @@ import android.os.Build
 import com.shieldguard.app.data.assets.ThreatSignatureIndex
 import com.shieldguard.app.domain.model.AuditedAppPermission
 import com.shieldguard.app.domain.model.DangerousPermissionGroup
+import com.shieldguard.app.domain.model.MlClassificationResult
 import com.shieldguard.app.domain.model.Severity
 import com.shieldguard.app.domain.model.ThreatFinding
 import com.shieldguard.app.domain.model.ThreatType
+import com.shieldguard.app.domain.model.YaraRuleHit
 import javax.inject.Inject
 import javax.inject.Singleton
 
+data class ExtraSecuritySignals(
+    val notificationListenerDeclared: Boolean = false,
+    val notificationListenerEnabled: Boolean = false,
+    val certInspection: CertInspectionResult = CertInspectionResult(),
+    val yaraHits: List<YaraRuleHit> = emptyList(),
+    val mlResult: MlClassificationResult? = null,
+)
+
 /**
- * Pure, unit-testable threat evaluation engine implementing Cyphora's detection heuristics:
- * - Known SHA-256 signature matching (base + split APKs) -> CRITICAL
- * - Risky permission combinations (Accessibility + Overlay / SMS) -> HIGH / CRITICAL
- * - Non-system active Device Admin -> MEDIUM / HIGH
- * - Hidden launcher icon on non-system sensitive apps -> MEDIUM
- * - Untrusted install sources (sideloading) -> LOW / MEDIUM
+ * Pure, unit-testable multi-layered threat evaluation engine implementing Cyphora's detection stack:
+ * 1. Known SHA-256 signature matching (base + split APKs) -> CRITICAL
+ * 2. YARA-style DEX / Manifest / Asset rule matches -> configured rule severity
+ * 3. Risky permission combinations (Accessibility + Overlay / SMS) -> HIGH / CRITICAL
+ * 4. Notification Listener & Debug-Cert detection -> MEDIUM / HIGH
+ * 5. Non-system active Device Admin -> MEDIUM / HIGH
+ * 6. Hidden launcher icon on non-system sensitive apps -> MEDIUM
+ * 7. Untrusted install sources (sideloading) -> LOW / MEDIUM
+ * 8. Explainable on-device ML risk classification -> MEDIUM / HIGH / CRITICAL
  */
 @Singleton
 class AppThreatEvaluator @Inject constructor() {
@@ -28,6 +41,7 @@ class AppThreatEvaluator @Inject constructor() {
         signatureIndex: ThreatSignatureIndex,
         selfPackageName: String,
         whitelistedPackages: Set<String>,
+        extra: ExtraSecuritySignals = ExtraSecuritySignals(),
     ): List<ThreatFinding> {
         if (pkg.isSystemApp) return emptyList()
         if (pkg.packageName == selfPackageName) return emptyList()
@@ -55,10 +69,32 @@ class AppThreatEvaluator @Inject constructor() {
             )
         }
 
-        // 2. Risky permission combinations
+        // 2. YARA-style DEX/Manifest/Asset rules
+        for (hit in extra.yaraHits) {
+            findings += ThreatFinding(
+                packageName = pkg.packageName,
+                appLabel = pkg.appLabel,
+                versionName = pkg.versionName,
+                type = ThreatType.YARA_MATCH,
+                severity = hit.severity,
+                reasons = buildList {
+                    add("[${hit.ruleId}] ${hit.ruleName} (${hit.family}): ${hit.description}")
+                    hit.matchedEvidence.take(4).forEach { ev -> add("Matched: $ev") }
+                },
+                sha256 = primaryHash,
+            )
+        }
+
+        // 3. Risky permission combinations
         evaluateRiskyPermissions(pkg, primaryHash)?.let(findings::add)
 
-        // 3. Active Device Administrator
+        // 4. Notification Listener inspection
+        evaluateNotificationListener(pkg, primaryHash, extra)?.let(findings::add)
+
+        // 5. Debug / Test signing certificate inspection
+        evaluateDebugCertificate(pkg, primaryHash, extra)?.let(findings::add)
+
+        // 6. Active Device Administrator
         if (pkg.isActiveDeviceAdmin) {
             val hasElevatedRisk = pkg.hasAccessibilityServiceDeclared ||
                 pkg.isOverlayGranted ||
@@ -81,11 +117,14 @@ class AppThreatEvaluator @Inject constructor() {
             )
         }
 
-        // 4. Hidden launcher icon heuristic
+        // 7. Hidden launcher icon heuristic
         evaluateHiddenIcon(pkg, primaryHash)?.let(findings::add)
 
-        // 5. Sideloaded source check
+        // 8. Sideloaded source check
         evaluateSideload(pkg, primaryHash)?.let(findings::add)
+
+        // 9. Explainable ML Heuristic Classifier (surface when risky signals compound)
+        evaluateMlHeuristic(pkg, primaryHash, extra)?.let(findings::add)
 
         return findings
     }
@@ -211,7 +250,90 @@ class AppThreatEvaluator @Inject constructor() {
         )
     }
 
-    private fun isSideloaded(pkg: InspectedPackageInfo): Boolean {
+    private fun evaluateNotificationListener(
+        pkg: InspectedPackageInfo,
+        primaryHash: String,
+        extra: ExtraSecuritySignals,
+    ): ThreatFinding? {
+        if (!extra.notificationListenerEnabled && !extra.notificationListenerDeclared) return null
+        val sideloaded = isSideloaded(pkg)
+        if (!extra.notificationListenerEnabled && !sideloaded) return null
+
+        val highRiskCombo = extra.notificationListenerEnabled &&
+            (sideloaded || pkg.isOverlayGranted || pkg.hasSmsAccess() || pkg.hasAccessibilityServiceDeclared)
+        val severity = if (highRiskCombo) Severity.HIGH else Severity.MEDIUM
+
+        val reasons = buildList {
+            if (extra.notificationListenerEnabled) {
+                add("Notification Listener service is actively ENABLED and can read incoming OTPs, 2FA messages, and private alerts.")
+            } else {
+                add("Declares BIND_NOTIFICATION_LISTENER_SERVICE while installed from an untrusted source.")
+            }
+            if (highRiskCombo) {
+                add("Combined with sideloading or screen/SMS capabilities, elevating interception risk.")
+            }
+        }
+
+        return ThreatFinding(
+            packageName = pkg.packageName,
+            appLabel = pkg.appLabel,
+            versionName = pkg.versionName,
+            type = ThreatType.NOTIFICATION_LISTENER,
+            severity = severity,
+            reasons = reasons,
+            sha256 = primaryHash,
+        )
+    }
+
+    private fun evaluateDebugCertificate(
+        pkg: InspectedPackageInfo,
+        primaryHash: String,
+        extra: ExtraSecuritySignals,
+    ): ThreatFinding? {
+        if (!extra.certInspection.isDebugSigned) return null
+        val elevated = isSideloaded(pkg) || pkg.hasAccessibilityServiceDeclared || pkg.isOverlayGranted
+        val severity = if (elevated) Severity.HIGH else Severity.MEDIUM
+        val subject = extra.certInspection.subjectSummary ?: "CN=Android Debug / test-keys"
+        return ThreatFinding(
+            packageName = pkg.packageName,
+            appLabel = pkg.appLabel,
+            versionName = pkg.versionName,
+            type = ThreatType.DEBUG_CERTIFICATE,
+            severity = severity,
+            reasons = listOf(
+                "Signed with a development/debug certificate ($subject) rather than a verified release key.",
+                "Debug-signed packages bypass standard Play publisher integrity guarantees and are common in repacked APKs.",
+            ),
+            sha256 = primaryHash,
+        )
+    }
+
+    private fun evaluateMlHeuristic(
+        pkg: InspectedPackageInfo,
+        primaryHash: String,
+        extra: ExtraSecuritySignals,
+    ): ThreatFinding? {
+        val ml = extra.mlResult ?: return null
+        val mlSeverity = ml.severity ?: return null
+        val reasons = buildList {
+            add("On-device ML classifier scored ${ml.riskPercent}% suspicious signal alignment across permissions, code structure, and provenance.")
+            ml.topReasons.forEach { attr ->
+                add("${attr.label} (+${"%.2f".format(attr.contribution)} log-odds)")
+            }
+        }
+        return ThreatFinding(
+            packageName = pkg.packageName,
+            appLabel = pkg.appLabel,
+            versionName = pkg.versionName,
+            type = ThreatType.ML_HEURISTIC,
+            severity = mlSeverity,
+            reasons = reasons,
+            sha256 = primaryHash,
+            mlRiskPercent = ml.riskPercent,
+        )
+    }
+
+    internal fun isSideloaded(pkg: InspectedPackageInfo): Boolean {
         val installer = pkg.installingPackageName ?: pkg.initiatingPackageName
         if (installer in TRUSTED_INSTALLER_PACKAGES) {
             val origin = pkg.originatingPackageName
