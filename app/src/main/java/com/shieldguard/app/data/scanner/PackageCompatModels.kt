@@ -80,7 +80,9 @@ class AndroidPackageInfoProvider @Inject constructor(
             val pm = context.packageManager
             val env = captureSystemSnapshot(pm)
             val packages = getInstalledPackageInfosCompat(pm)
-            packages.map { pkgInfo -> buildInspectedInfo(pm, pkgInfo, env) }
+            packages.mapNotNull { pkgInfo ->
+                runCatching { buildInspectedInfo(pm, pkgInfo, env) }.getOrNull()
+            }
         }
 
     override suspend fun getPackage(packageName: String): InspectedPackageInfo? =
@@ -88,7 +90,7 @@ class AndroidPackageInfoProvider @Inject constructor(
             val pm = context.packageManager
             val pkgInfo = getPackageInfoCompat(pm, packageName) ?: return@withContext null
             val env = captureSystemSnapshot(pm)
-            buildInspectedInfo(pm, pkgInfo, env)
+            runCatching { buildInspectedInfo(pm, pkgInfo, env) }.getOrNull()
         }
 
     private data class SystemSnapshot(

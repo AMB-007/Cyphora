@@ -155,11 +155,13 @@ class JunkScanner @Inject constructor(
                 rootDir = rootDir,
                 records = directoryRecords,
             )
-            val allItems = (foundItems + emptyFolders).sortedWith(
-                compareByDescending<JunkItem> { it.sizeBytes }
-                    .thenBy { it.category.ordinal }
-                    .thenBy { it.name.lowercase(Locale.ROOT) },
-            )
+            val allItems = (foundItems + emptyFolders)
+                .distinctBy { it.path }
+                .sortedWith(
+                    compareByDescending<JunkItem> { it.sizeBytes }
+                        .thenBy { it.category.ordinal }
+                        .thenBy { it.name.lowercase(Locale.ROOT) },
+                )
             val durationMs = (System.currentTimeMillis() - startWallMs).coerceAtLeast(1L)
 
             emit(

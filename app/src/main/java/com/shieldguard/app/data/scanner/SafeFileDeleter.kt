@@ -160,7 +160,9 @@ class SafeFileDeleter @Inject constructor(
         }
 
         if (deletedMediaPaths.isNotEmpty()) {
-            mediaScanNotifier.notifyDeletedPaths(deletedMediaPaths)
+            deletedMediaPaths.chunked(100).forEach { chunk ->
+                mediaScanNotifier.notifyDeletedPaths(chunk)
+            }
         }
 
         DeleteReport(

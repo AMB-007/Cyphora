@@ -32,6 +32,7 @@ data class JunkCleanerUiState(
     val items: List<JunkItem> = emptyList(),
     val isDeleting: Boolean = false,
     val deleteReport: DeleteReport? = null,
+    val errorMessage: String? = null,
 ) {
     val selectedItems: List<JunkItem>
         get() = items.filter { it.isSelected }
@@ -86,7 +87,7 @@ class JunkCleanerViewModel @Inject constructor(
         }
         scanJob?.cancel()
         scanJob = viewModelScope.launch {
-            _uiState.update { it.copy(deleteReport = null) }
+            _uiState.update { it.copy(deleteReport = null, errorMessage = null) }
             try {
                 scanJunkUseCase().collect { state ->
                     when (state) {
@@ -106,6 +107,12 @@ class JunkCleanerViewModel @Inject constructor(
             } catch (ce: CancellationException) {
                 _uiState.update { it.copy(scanState = JunkScanState.Idle) }
                 throw ce
+            } catch (t: Throwable) {
+                _uiState.update {
+                    it.copy(
+                        scanState = JunkScanState.Error(t.message ?: "Failed to scan storage."),
+                    )
+                }
             }
         }
     }
@@ -145,52 +152,66 @@ class JunkCleanerViewModel @Inject constructor(
         viewModelScope.launch {
             val totalBeforeDelete = _uiState.value.items.sumOf { it.sizeBytes }
             val startMs = System.currentTimeMillis()
-            _uiState.update { it.copy(isDeleting = true) }
+            _uiState.update { it.copy(isDeleting = true, errorMessage = null) }
 
-            val report = deleteJunkUseCase(selected)
-            val remainingItems = scanJunkUseCase.getLatestScannedItems()
-            val remainingBytes = remainingItems.sumOf { it.sizeBytes }
+            try {
+                val report = deleteJunkUseCase(selected)
+                val remainingItems = scanJunkUseCase.getLatestScannedItems()
+                val remainingBytes = remainingItems.sumOf { it.sizeBytes }
 
-            val completedMs = System.currentTimeMillis()
-            val prefs = preferencesRepository.observePreferences().first()
-            val whitelisted = manageWhitelistUseCase.getWhitelistedPackageNames()
-            val updatedScore = calculateHealthScoreUseCase(
-                findings = emptyList(),
-                whitelistedPackages = whitelisted,
-                junkBytes = remainingBytes,
-                lastScanTimestampMs = completedMs,
-                nowMs = completedMs,
-            )
+                val completedMs = System.currentTimeMillis()
+                runCatching {
+                    val prefs = preferencesRepository.observePreferences().first()
+                    val whitelisted = manageWhitelistUseCase.getWhitelistedPackageNames()
+                    val updatedScore = calculateHealthScoreUseCase(
+                        findings = emptyList(),
+                        whitelistedPackages = whitelisted,
+                        junkBytes = remainingBytes,
+                        lastScanTimestampMs = completedMs,
+                        nowMs = completedMs,
+                    )
 
-            getScanHistoryUseCase.saveHistory(
-                ScanHistoryRecord(
-                    timestamp = completedMs,
-                    type = ScanType.JUNK_SCAN,
-                    durationMs = (completedMs - startMs).coerceAtLeast(1L),
-                    appsScanned = prefs.lastAppsScanned,
-                    threatsFound = prefs.lastThreatsFound,
-                    junkBytesFound = totalBeforeDelete,
-                    junkBytesCleaned = report.freedBytes,
-                    score = updatedScore.score,
-                ),
-            )
+                    getScanHistoryUseCase.saveHistory(
+                        ScanHistoryRecord(
+                            timestamp = completedMs,
+                            type = ScanType.JUNK_SCAN,
+                            durationMs = (completedMs - startMs).coerceAtLeast(1L),
+                            appsScanned = prefs.lastAppsScanned,
+                            threatsFound = prefs.lastThreatsFound,
+                            junkBytesFound = totalBeforeDelete,
+                            junkBytesCleaned = report.freedBytes,
+                            score = updatedScore.score,
+                        ),
+                    )
+                }
 
-            _uiState.update { state ->
-                state.copy(
-                    isDeleting = false,
-                    items = remainingItems,
-                    scanState = JunkScanState.Result(
+                _uiState.update { state ->
+                    state.copy(
+                        isDeleting = false,
                         items = remainingItems,
-                        totalBytes = remainingBytes,
-                        scanDurationMs = (state.scanState as? JunkScanState.Result)?.scanDurationMs ?: 0L,
-                    ),
-                    deleteReport = report,
-                )
+                        scanState = JunkScanState.Result(
+                            items = remainingItems,
+                            totalBytes = remainingBytes,
+                            scanDurationMs = (state.scanState as? JunkScanState.Result)?.scanDurationMs ?: 0L,
+                        ),
+                        deleteReport = report,
+                    )
+                }
+            } catch (ce: CancellationException) {
+                _uiState.update { it.copy(isDeleting = false) }
+                throw ce
+            } catch (t: Throwable) {
+                _uiState.update {
+                    it.copy(
+                        isDeleting = false,
+                        errorMessage = t.message ?: "Failed to clean selected files.",
+                    )
+                }
             }
         }
     }
 
     fun dismissDeleteReport() {
-        _uiState.update { it.copy(deleteReport = null) }
+        _uiState.update { it.copy(deleteReport = null, errorMessage = null) }
     }
 }

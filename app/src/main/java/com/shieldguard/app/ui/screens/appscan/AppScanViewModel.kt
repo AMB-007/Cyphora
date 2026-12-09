@@ -159,19 +159,30 @@ class AppScanViewModel @Inject constructor(
 
     fun whitelistPackage(finding: ThreatFinding) {
         viewModelScope.launch {
-            manageWhitelistUseCase.addToWhitelist(finding.packageName, finding.appLabel)
-            sessionStateFlow.update { state ->
-                state.copy(
-                    findings = state.findings.filterNot { it.packageName == finding.packageName },
-                )
+            runCatching {
+                manageWhitelistUseCase.addToWhitelist(finding.packageName, finding.appLabel)
+            }.onSuccess {
+                sessionStateFlow.update { state ->
+                    state.copy(
+                        findings = state.findings.filterNot { it.packageName == finding.packageName },
+                    )
+                }
+                _events.emit(AppScanUiEvent.Whitelisted(finding.appLabel))
+            }.onFailure { err ->
+                _events.emit(AppScanUiEvent.Error(err.message ?: "Unable to whitelist app."))
             }
-            _events.emit(AppScanUiEvent.Whitelisted(finding.appLabel))
         }
     }
 
     fun removeFromWhitelist(packageName: String) {
         viewModelScope.launch {
-            manageWhitelistUseCase.removeFromWhitelist(packageName)
+            runCatching { manageWhitelistUseCase.removeFromWhitelist(packageName) }
+        }
+    }
+
+    fun notifyActionError(message: String) {
+        viewModelScope.launch {
+            _events.emit(AppScanUiEvent.Error(message))
         }
     }
 
