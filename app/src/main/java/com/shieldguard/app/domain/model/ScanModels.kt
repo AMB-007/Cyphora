@@ -117,6 +117,7 @@ data class SecurityPreferences(
     val realTimeProtectionEnabled: Boolean = false,
     val scheduledScanEnabled: Boolean = false,
     val scheduledInterval: ScheduledScanInterval = ScheduledScanInterval.HOURS_24,
+    val useDynamicColor: Boolean = false,
     val lastScanTimestamp: Long? = null,
     val lastKnownHealthScore: Int? = null,
     val lastAppsScanned: Int = 0,

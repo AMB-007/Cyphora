@@ -13,6 +13,8 @@ interface PreferencesRepository {
 
     suspend fun setScheduledInterval(interval: ScheduledScanInterval)
 
+    suspend fun setUseDynamicColor(enabled: Boolean)
+
     suspend fun updateLastScanSummary(
         timestamp: Long,
         score: Int,
