@@ -86,7 +86,7 @@
     <string name="dashboard_card_apk_check">Pre-Install APK Inspector</string>
     <string name="dashboard_card_apk_check_sub">Inspect .apk files before installing</string>
     <string name="dashboard_card_cache">App Cache Cleaner</string>
-    <string name="dashboard_card_cache_sub">Instant clear via Shizuku or Assistant</string>
+    <string name="dashboard_card_cache_sub">Instant clear via Wireless ADB, Shizuku, or Assistant</string>
     <string name="dashboard_card_junk">Storage &amp; Duplicate Cleanup</string>
     <string name="dashboard_card_junk_sub_empty">Obsolete APKs, temp files, duplicates</string>
     <string name="dashboard_card_junk_sub">%1$s reclaimable</string>
@@ -168,7 +168,7 @@
     <string name="junk_permission_body_legacy">Grant storage permission to scan and remove selected files safely.</string>
     <string name="junk_permission_denied_permanent">Storage permission was denied permanently. Enable it from App Info.</string>
     <string name="junk_rationale_title">All Files Access Disclosure</string>
-    <string name="junk_rationale_body">Cyphora uses MANAGE_EXTERNAL_STORAGE solely on-device to inspect /storage/emulated/0 for junk files, duplicates, large files, and messenger media.\n\n• /Android/data and /Android/obb are skipped.\n• Nothing leaves your device (zero INTERNET permission).\n• Files are removed only after your confirmation.</string>
+    <string name="junk_rationale_body">Cyphora uses MANAGE_EXTERNAL_STORAGE solely on-device to inspect /storage/emulated/0 for junk files, duplicates, large files, and messenger media.\n\n• /Android/data and /Android/obb are skipped.\n• Nothing is ever uploaded or sent to remote servers.\n• Files are removed only after your confirmation.</string>
     <string name="junk_scan_start">Scan Junk Files</string>
     <string name="junk_scanning_found" tools:ignore="PluralsCandidate">%1$d items · %2$s</string>
     <string name="junk_empty_title">No junk files found</string>
@@ -229,8 +229,45 @@
     <string name="msg_cat_tg_media">Telegram Media</string>
     <string name="msg_cat_tg_docs">Telegram Docs</string>
 
-    <!-- App Cache Cleaner (Shizuku + Accessibility Hybrid) -->
-    <string name="shizuku_mode_title">Shizuku Power Mode</string>
+    <!-- Built-In Wireless ADB & Shizuku Cache Cleaner -->
+    <string name="adb_mode_title">Built-In Wireless ADB (Standalone)</string>
+    <string name="adb_status_ready">Paired &amp; Ready</string>
+    <string name="adb_status_listening">Listening</string>
+    <string name="adb_status_needs_pair">Pair Once</string>
+    <string name="adb_status_unsupported">Android 11+ Only</string>
+    <string name="adb_ready_desc">Paired directly with your device via TLS 1.3. Keep Wireless Debugging ON in Developer Options to clear all app caches in one tap—no Shizuku app needed.</string>
+    <string name="adb_listening_found_desc" tools:ignore="PluralsCandidate">Pairing port %1$d detected. Enter your 6-digit Wireless Debugging code to finish pairing.</string>
+    <string name="adb_listening_waiting_desc">Waiting for Developer Options → Wireless Debugging → Pair device with pairing code.</string>
+    <string name="adb_needs_pair_desc">Pair once with Android Wireless Debugging (TLS 1.3) to clear all app caches instantly without installing Shizuku.</string>
+    <string name="adb_unsupported_desc">Built-in Wireless ADB pairing requires Android 11 or newer. Use the Accessibility Assistant below.</string>
+    <string name="adb_instant_clear_cta">Instant Clear (Wireless ADB)</string>
+    <string name="adb_clear_amount">Instant Clear %1$s</string>
+    <string name="adb_unpair_button">Unpair</string>
+    <string name="adb_pair_notif_button">Pair via Shade</string>
+    <string name="adb_pair_code_button">Enter Code</string>
+    <string name="adb_dialog_title">Pair Wireless Debugging</string>
+    <string name="adb_dialog_instructions">In Developer Options, turn ON Wireless Debugging and tap “Pair device with pairing code”. Leave that screen open or use Split Screen while entering the 6-digit code.</string>
+    <string name="adb_dialog_port_detected">Detected local pairing port: %1$d</string>
+    <string name="adb_dialog_code_label">6-digit pairing code</string>
+    <string name="adb_dialog_port_label">Pairing port</string>
+    <string name="adb_dialog_port_hint">Auto-detected when open</string>
+    <string name="adb_dialog_open_dev_settings">Open Developer Options</string>
+    <string name="adb_pairing_busy">Pairing…</string>
+    <string name="adb_result_success_title">Instant Cache Clean Complete</string>
+    <string name="adb_result_failed_title">Wireless ADB Clean Failed</string>
+    <string name="adb_notif_input_hint">6-digit code</string>
+    <string name="adb_notif_enter_code_action">Enter pairing code</string>
+    <string name="adb_notif_enter_code_waiting_action">Reply with 6-digit code</string>
+    <string name="adb_notif_found_title" tools:ignore="PluralsCandidate">Pairing Port %1$d Ready</string>
+    <string name="adb_notif_found_body">Tap Reply below and enter the 6-digit Wireless Debugging pairing code.</string>
+    <string name="adb_notif_searching_title">Cyphora Wireless ADB Setup</string>
+    <string name="adb_notif_searching_body">Open Wireless Debugging → Pair device with pairing code, then reply here with the 6-digit code.</string>
+    <string name="adb_notif_pair_success_title">Wireless ADB Paired</string>
+    <string name="adb_notif_pair_success_body">Return to Cyphora → Storage → Caches to clear app caches in one tap.</string>
+    <string name="adb_notif_pair_failed_title">Wireless ADB Pairing Failed</string>
+    <string name="adb_notif_pair_failed_body">Verify Wireless Debugging is on and re-enter the 6-digit pairing code.</string>
+
+    <string name="shizuku_mode_title">Shizuku / Sui Mode (Optional)</string>
     <string name="shizuku_status_ready">Ready</string>
     <string name="shizuku_status_permission">Permission Needed</string>
     <string name="shizuku_status_stopped">Service Stopped</string>
@@ -326,6 +363,6 @@
     <string name="settings_about_version">Version %1$s (%2$s)</string>
     <string name="settings_about_sig_db">Active threat bundle: v%1$d (%2$s)</string>
     <string name="settings_about_seed_notice">Transparency: Cyphora ships with an ECDSA-verified seed signature list, DEX/Manifest YARA rules, and a calibrated local logistic classifier—not a live cloud antivirus feed. Standard EICAR hash and YARA test strings are included for offline verification.</string>
-    <string name="settings_about_offline_notice">Offline by design: zero INTERNET permission. Every signature check, YARA scan, ML score, and storage cleanup stays strictly on your device.</string>
+    <string name="settings_about_offline_notice">Offline &amp; zero telemetry: All scanning, hashing, YARA rules, ML risk scoring, and cleanups stay strictly on-device. INTERNET is declared solely for Android\'s local kernel socket needed by built-in Wireless Debugging (localhost / local mDNS), never contacting external servers.</string>
     <string name="settings_service_failed">Unable to start Install Guard foreground service under OS background limits.</string>
 </resources>
