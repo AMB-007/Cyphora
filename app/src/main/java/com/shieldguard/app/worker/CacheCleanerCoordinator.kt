@@ -199,7 +199,7 @@ class CacheCleanerCoordinator @Inject constructor(
             Uri.fromParts("package", target.packageName, null),
         ).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TASK or
                 Intent.FLAG_ACTIVITY_NO_ANIMATION
         }
         runCatching { context.startActivity(settingsIntent) }
