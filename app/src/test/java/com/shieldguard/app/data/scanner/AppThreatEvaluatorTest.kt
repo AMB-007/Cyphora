@@ -216,4 +216,50 @@ class AppThreatEvaluatorTest {
         assertEquals(Severity.HIGH, spyFindings.first { it.type == ThreatType.DEVICE_ADMIN }.severity)
         assertTrue(imeFindings.isEmpty())
     }
+
+    @Test
+    fun `flags enabled notification listener debug signing certificate and YARA hit`() {
+        val pkg = basePackage(
+            installer = "com.android.packageinstaller",
+            isOverlayGranted = true,
+        )
+        val findings = evaluator.evaluate(
+            pkg = pkg,
+            apkHashes = emptyList(),
+            signatureIndex = testDb,
+            selfPackageName = "com.shieldguard.app",
+            whitelistedPackages = emptySet(),
+            extra = ExtraSecuritySignals(
+                notificationListenerDeclared = true,
+                notificationListenerEnabled = true,
+                certInspection = CertInspectionResult(
+                    signerSha256s = listOf("ab".repeat(32)),
+                    isDebugSigned = true,
+                    subjectSummary = "CN=Android Debug,O=Android,C=US",
+                ),
+                yaraHits = listOf(
+                    com.shieldguard.app.domain.model.YaraRuleHit(
+                        ruleId = "Y-TEST",
+                        ruleName = "Dropper",
+                        family = "Dropper",
+                        severity = Severity.HIGH,
+                        description = "Test YARA match",
+                        matchedEvidence = listOf("\$elf in assets/bin"),
+                    ),
+                ),
+                mlResult = com.shieldguard.app.domain.model.MlClassificationResult(
+                    probability = 0.89,
+                    riskPercent = 89,
+                    severity = Severity.HIGH,
+                    topReasons = emptyList(),
+                ),
+            ),
+        )
+
+        val byType = findings.associateBy { it.type }
+        assertEquals(Severity.HIGH, byType[ThreatType.NOTIFICATION_LISTENER]?.severity)
+        assertEquals(Severity.HIGH, byType[ThreatType.DEBUG_CERTIFICATE]?.severity)
+        assertEquals(Severity.HIGH, byType[ThreatType.YARA_MATCH]?.severity)
+        assertEquals(89, byType[ThreatType.ML_HEURISTIC]?.mlRiskPercent)
+    }
 }

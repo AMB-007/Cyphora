@@ -1,36 +1,24 @@
 <div align="center">
 
-# 🛡️ Cyphora
+# Cyphora
 
-**Offline-First Android Antivirus, Permission Auditor & Storage Junk Cleaner**
+**Offline-First Android Malware Inspector, Privacy Auditor & Storage Cleaner**
 
 [![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
-[![MinSDK](https://img.shields.io/badge/Min%20SDK-26%20(Android%208.0)-006B5E?style=for-the-badge)](https://developer.android.com/tools/releases/platforms)
+[![MinSDK](https://img.shields.io/badge/Min%20SDK-26%20(Android%208.0)-0E7C55?style=for-the-badge)](https://developer.android.com/tools/releases/platforms)
 [![TargetSDK](https://img.shields.io/badge/Target%20SDK-35%20(Android%2015)-0F766E?style=for-the-badge)](https://developer.android.com/tools/releases/platforms)
-[![Privacy](https://img.shields.io/badge/Network-100%25%20Offline%20(No%20INTERNET)-15803D?style=for-the-badge&logo=shield&logoColor=white)](#-zero-network-privacy)
-[![Tests](https://img.shields.io/badge/Unit%20Tests-25%20Passing-2563EB?style=for-the-badge&logo=junit5&logoColor=white)](#-verification--testing)
-[![Lint](https://img.shields.io/badge/Android%20Lint-0%20Errors-16A34A?style=for-the-badge&logo=checkmarx&logoColor=white)](#-verification--testing)
+[![Privacy](https://img.shields.io/badge/Network-100%25%20Offline%20(Zero%20INTERNET)-15803D?style=for-the-badge)](#-zero-network-privacy)
+[![Crypto](https://img.shields.io/badge/Threat%20Bundle-ECDSA%20P--256%20Verified-1D4ED8?style=for-the-badge)](#-multi-layered-offline-threat-engine)
+[![Tests](https://img.shields.io/badge/Unit%20Tests-36%20Passing-2563EB?style=for-the-badge)](#-verification--testing)
+[![Lint](https://img.shields.io/badge/Android%20Lint-0%20Errors-16A34A?style=for-the-badge)](#-verification--testing)
 
 <p>
-  <strong>Cyphora</strong> (package <code>com.shieldguard.app</code>) is a complete, production-oriented Android security and device hygiene application built in Kotlin and Jetpack Compose. It inspects installed applications, flags dangerous permission combinations and untrusted install sources, audits app privileges, monitors newly installed packages in real time, and safely cleans redundant storage artifacts — all locally on-device with <strong>zero network permissions</strong>.
+  <strong>Cyphora</strong> (package <code>com.shieldguard.app</code>) is a local, offline-first Android security suite and storage organizer built with Kotlin and Jetpack Compose. It evaluates installed packages and standalone <code>.apk</code> archives using SHA-256 hash matching, local YARA-style DEX/Manifest inspection, certificate and permission heuristics, and an explainable on-device ML risk classifier backed by an ECDSA-signed offline intelligence bundle—without declaring any <code>INTERNET</code> permission.
 </p>
 
-[Download / Install APK (`Cyphora.apk`)](./Cyphora.apk) · [Architecture](#-architecture) · [Security Rules](#-malware--spyware-detection) · [Build & Run](#-build--run)
+[Download Debug APK (`Cyphora.apk`)](./Cyphora.apk) · [Multi-Layer Engine](#-multi-layered-offline-threat-engine) · [Storage Hub](#-storage--optimizer-hub) · [Architecture](#-architecture) · [Build & Verification](#-build--run)
 
 </div>
-
----
-
-## 🔍 What Is Cyphora?
-
-Modern Android devices accumulate sideloaded APKs, hidden background utilities requesting sensitive permissions, leftover `.apk` installers, `.tmp`/`.log`/`.bak` debris, and bloated thumbnail caches. **Cyphora** brings security auditing and safe storage cleanup into one unified Material 3 interface:
-
-- **4-Hub Segmented Architecture**: Organized into **Shield** (Horizontal Hero Status & Spotlight Action Deck), **Security** (`Threat Scan` | `Permissions` | `Trusted`), **Optimizer** (`App Caches` | `Junk Files`), and **Control** (`Protection` | `History`) with a floating pill bottom bar.
-- **On-Device Malware & Heuristic Scanner**: Computes streaming SHA-256 digests over base and split APKs (`Semaphore(4)` bounded parallelism) and evaluates sideloading, hidden launcher icons, active Device Admins, and dangerous Accessibility + Overlay + SMS permission combinations.
-- **Safe Storage & Junk Cleaner**: Walks `/storage/emulated/0` iteratively (never following symlinks, skipping `/Android/data` and `/Android/obb`), categorizes reclaimable junk across 4 categories, and enforces strict canonical-path safety checks + MediaStore fallback deletion across user-accessible directories including `/Android/media`.
-- **One-Click App Cache Cleaner**: Queries `StorageStatsManager` via Usage Access to rank apps by cache size and provides **One-Click Bulk Cache Clearing** via Cyphora's opt-in `CacheCleanerAccessibilityService` (plus `ACTION_CLEAR_APP_CACHE` system shortcut when available and single-tap App Info links).
-- **Permission Auditor**: Ranks non-system apps by granted sensitive permissions (Camera, Mic, Location, SMS, Contacts, Call Log, Overlay, Accessibility) with filter chips persisted across process death.
-- **Real-Time & Scheduled Protection**: Hosts a `specialUse` foreground service dynamically listening to `ACTION_PACKAGE_ADDED` and runs battery-aware periodic background scans via WorkManager.
 
 ---
 
@@ -40,158 +28,120 @@ Modern Android devices accumulate sideloaded APKs, hidden background utilities r
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM%202025.12.01-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)
-![Material 3](https://img.shields.io/badge/Material%203-Dynamic%20Color-006B5E?style=for-the-badge&logo=materialdesign&logoColor=white)
+![Material 3](https://img.shields.io/badge/Material%203-Tactile%20Carbon-0E7C55?style=for-the-badge&logo=materialdesign&logoColor=white)
 ![MVVM UDF](https://img.shields.io/badge/Architecture-MVVM%20%2B%20UDF-0EA5E9?style=for-the-badge)
 ![Navigation Compose](https://img.shields.io/badge/Navigation%20Compose-2.9.6-1D4ED8?style=for-the-badge)
 
-### Dependency Injection, Persistence & Concurrency
+### Security, IPC, Persistence & Concurrency
 
 ![Hilt](https://img.shields.io/badge/Dagger%20Hilt-2.59.2%20(KSP)-F59E0B?style=for-the-badge)
-![KSP](https://img.shields.io/badge/KSP-2.3.15-D97706?style=for-the-badge)
 ![Room](https://img.shields.io/badge/Room%20DB-2.7.2-10B981?style=for-the-badge&logo=sqlite&logoColor=white)
 ![DataStore](https://img.shields.io/badge/DataStore-1.1.7-059669?style=for-the-badge)
 ![WorkManager](https://img.shields.io/badge/WorkManager-2.10.5%20%2B%20Hilt--Work-0284C7?style=for-the-badge)
-![Coroutines](https://img.shields.io/badge/Coroutines%20%26%20Flow-1.10.2-7C3AED?style=for-the-badge)
+![Shizuku](https://img.shields.io/badge/Shizuku%20IPC-13.1.5-2563EB?style=for-the-badge)
+![ECDSA](https://img.shields.io/badge/SHA256withECDSA-P--256%20Verified-0E7C55?style=for-the-badge)
 ![Kotlinx Serialization](https://img.shields.io/badge/kotlinx.serialization-1.9.0-EC4899?style=for-the-badge)
 
-### Build Tooling, Security & Testing
+### Build Tooling & Testing
 
 ![AGP](https://img.shields.io/badge/Android%20Gradle%20Plugin-9.0.1-3DDC84?style=for-the-badge&logo=gradle&logoColor=white)
 ![Gradle](https://img.shields.io/badge/Gradle-9.1.0%20Version%20Catalog-02303A?style=for-the-badge&logo=gradle&logoColor=white)
 ![R8](https://img.shields.io/badge/R8%20%26%20ProGuard-Minify%20%2B%20Shrink-DC2626?style=for-the-badge)
-![JUnit4](https://img.shields.io/badge/JUnit-4.13.2-22C55E?style=for-the-badge&logo=junit5&logoColor=white)
+![JUnit4](https://img.shields.io/badge/JUnit-4.13.2-22C55E?style=for-the-badge)
 ![Robolectric](https://img.shields.io/badge/Robolectric-4.16.1%20(SDK%2035)-6366F1?style=for-the-badge)
 
 ---
 
-## ✨ Feature Breakdown
+## 🛡️ Multi-Layered Offline Threat Engine
 
-### 1. 📊 Security Health Dashboard
-- **Animated Health Gauge (`HealthGauge`)**: Custom Compose `Canvas` arc gauge with smooth color transitions (`Red < 50`, `Amber 50–79`, `Green ≥ 80`) and full TalkBack accessibility semantics.
-- **Deterministic Score Formula (`CalculateHealthScoreUseCase`)**:
-  - Starts at **100**
-  - Subtracts per **unwhitelisted** finding: `CRITICAL -25`, `HIGH -12`, `MEDIUM -5`, `LOW -2`
-  - Subtracts **0–15 points** linearly for recoverable junk above **1 GiB** (saturating at **5 GiB**)
-  - Subtracts **10 points** if no scan has completed within the last **7 days** (or never scanned)
-  - Clamped strictly to **`0..100`**
-- **Smart Scan Pipeline**: Runs `ScanAppsUseCase` followed sequentially by `ScanJunkUseCase` (when storage access is granted), streams phase/percentage/item progress, supports cancellation, saves a `ScanHistoryEntity`, and updates the dashboard summary.
+All scanning layers execute locally in bounded IO parallelism (`Semaphore(4)`) against an offline intelligence bundle (`assets/threat_bundle.json`) verified with **`SHA256withECDSA` (secp256r1 / P-256)** and protected by monotonic anti-rollback versioning:
 
-### 2. 🛡️ Malware & Spyware Scanner
-- **API-Compat Package Enumeration (`AndroidPackageInfoProvider`)**: Uses `PackageManager.PackageInfoFlags` / `ResolveInfoFlags` on API 33+ and `getInstallSourceInfo()` on API 30+ (with clean fallbacks for API 26–29).
-- **Streaming SHA-256 Hashing (`HashCalculator`)**: Reads base and split APKs in 8 KB buffers on `@IoDispatcher` with `Semaphore(4)` bounded parallelism and cooperative `ensureActive()` cancellation, matching lowercase digests in `O(1)` against an indexed `HashMap` loaded from `assets/threats.json`.
-- **Heuristic Detection Matrix (`AppThreatEvaluator`)**:
-
-| Detection | Condition | Severity | Action |
-| :--- | :--- | :---: | :--- |
-| **Known Signature** | Base or split APK SHA-256 matches `threats.json` | 🔴 `CRITICAL` | Whitelist / Uninstall / App Info |
-| **Risky Combo (All 3)** | `BIND_ACCESSIBILITY_SERVICE` + `SYSTEM_ALERT_WINDOW` + `READ_SMS`/`RECEIVE_SMS` | 🔴 `CRITICAL` | Whitelist / Uninstall / App Info |
-| **Risky Combo (2 Signals)** | Accessibility + Overlay **or** Accessibility + SMS | 🟠 `HIGH` (`CRITICAL` if A11y enabled) | Whitelist / Uninstall / App Info |
-| **Active Device Admin** | Non-system app in `DevicePolicyManager.activeAdmins` | 🟡 `MEDIUM` / 🟠 `HIGH` | Opens `ACTION_SECURITY_SETTINGS` |
-| **Hidden Launcher Icon** | Disabled launcher component or no launcher activity + sensitive permissions (excludes IMEs, widgets, known accessibility tools) | 🟡 `MEDIUM` | Whitelist / Uninstall / App Info |
-| **Sideloaded App** | Installed outside Google Play (`com.android.vending`) or recognized OEM stores | 🔵 `LOW` / 🟡 `MEDIUM` | Whitelist / Uninstall / App Info |
-
-- **Whitelist (`WhitelistEntity`)**: Stored in Room and observed via `Flow`; whitelisted apps are excluded from threat penalties and grouped in a manageable **Trusted Apps** section.
-
-### 3. 🧹 Storage Junk Cleaner & App Cache Inspector
-- **Permission Flow**: Transparent disclosure dialog before requesting `MANAGE_EXTERNAL_STORAGE` (`ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION` on API 30+) or `READ/WRITE_EXTERNAL_STORAGE` (API 26–29), re-checked automatically on `ON_RESUME`.
-- **4 Junk Categories (`JunkCategorizer`)**:
-  1. **Obsolete APKs**: `.apk` files checked via `getPackageArchiveInfo` and tagged `Installed (same or older)`, `Newer than installed` (unchecked by default), or `Not installed`.
-  2. **Temp / Log / Backup Files**: `.tmp`, `.log`, `.bak` (case-insensitive).
-  3. **Empty Folders**: Computed bottom-up while excluding external root, standard directories (`DCIM`, `Download`, `Pictures`, `Music`, `Movies`, `Documents`, etc.), and `.nomedia` folders.
-  4. **Thumbnail Caches**: Files inside `.thumbnails` directories.
-- **Safe Deletion Rules (`SafeFileDeleter`)**:
-  - Deletes **only** paths originating from the latest scan result.
-  - Canonicalizes paths, verifies strict containment inside external storage root, and blocks symlinks and protected directories.
-  - Deletes files first, then empty folders bottom-up; reports per-item failures cleanly in `DeleteReport` and notifies `MediaStore` via `MediaScannerConnection.scanFile`.
-- **App Cache Inspector & One-Click Clear (`CacheStatsProvider`, `CacheCleanerCoordinator`, `CacheCleanerAccessibilityService`)**: Requires Usage Access (`OPSTR_GET_USAGE_STATS`) with disclosure dialog; queries `StorageStatsManager.queryStatsForPackage` and lets users select apps and run automated **One-Click Cache Clearing** (`Storage & cache -> Clear cache` via user-enabled Accessibility Assistant, strictly rejecting `Clear data`/`Clear storage` buttons) with live progress and measured freed MB.
-
-### 4. ⚡ Real-Time & Scheduled Protection
-- **Foreground Protection Service (`ProtectionService`)**: Uses `foregroundServiceType="specialUse"` with `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` and dynamically registers `PackageAddedReceiver` (`ACTION_PACKAGE_ADDED` + `package:` scheme), handing off new/version-changed packages to `@HiltWorker` `SinglePackageScanWorker` with **Uninstall** and **Whitelist** notification actions.
-- **Periodic Background Scan (`PeriodicScanWorker`)**: `@HiltWorker` with user-configurable cadence (`12h`, `24h`, `Weekly`), battery-not-low constraint, exponential backoff, and deduplicated alert notifications that fire **only when new findings appear**.
-- **Boot Restoration (`BootReceiver`)**: Restores scheduled work and real-time protection across `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED`.
+1. **SHA-256 Signature Matching (`HashCalculator`, `ThreatSignatureIndex`)**: Streams base and split APKs in 8 KB buffers to compute lowercase SHA-256 digests (`O(1)` lookup against curated malware signatures + EICAR verification hash).
+2. **YARA-Style APK/DEX/Manifest Engine (`YaraRuleEngine`)**: Pure-Kotlin ZIP inspector streaming `AndroidManifest.xml` (UTF-8 & UTF-16LE string pool matching), `classes*.dex`, `assets/`, `res/raw/`, and native `.so` names using `TEXT`, wildcard `HEX` (`??`), and `REGEX` patterns under `ALL` / `ANY` / `AT_LEAST` conditions.
+3. **Behavioral, Listener & Signing-Certificate Heuristics (`AppThreatEvaluator`, `SigningCertificateInspector`, `NotificationListenerDetector`)**:
+   - **Notification Listeners**: Checks `NotificationManagerCompat.getEnabledListenerPackages` and `BIND_NOTIFICATION_LISTENER_SERVICE` to flag apps able to read incoming 2FA/OTP notifications.
+   - **Debug Signing Keys**: Uses `GET_SIGNING_CERTIFICATES` (API 28+) and `GET_SIGNATURES` fallback to compute signer SHA-256 digests and flag `CN=Android Debug` / `test-keys` builds.
+   - **Risky Permission Combos, Device Admins, Hidden Launchers, Sideloading**: Cross-checks `AccessibilityManager`, `AppOpsManager` overlay status, `DevicePolicyManager.activeAdmins`, `PackageInstaller` origin, and hidden launcher components.
+4. **Explainable On-Device ML Classifier (`MalwareMlClassifier`)**: Evaluates a 15-feature normalized vector across permissions, DEX/asset signals, YARA matches, certificates, and install origin using calibrated logistic weights shipped inside the signed bundle, emitting a deterministic probability (`0–100%`) and human-readable log-odds feature attributions.
+5. **Pre-Install APK Inspector (`ACTION_VIEW` + File Picker)**: Inspect `.apk` archives before installing via system file picker or by opening any `.apk` directly with Cyphora.
+6. **Dormant / Unused App Detector (`UnusedAppsProvider`)**: Queries `UsageStatsManager` (reusing Usage Access) to surface user apps inactive for 30, 60, or 90+ days with APK size and quick uninstall shortcuts.
+7. **Offline Signed Bundle Updates**: Import newer ECDSA-signed `.json` threat bundles from device storage in **Settings**; tampered or downgraded bundles are rejected cleanly.
 
 ---
 
-## 🏗️ Architecture
+## 🧹 Storage & Optimizer Hub
 
-Cyphora follows **Clean Architecture + MVVM + Unidirectional Data Flow (`StateFlow` + `SharedFlow`)**:
+- **Storage Breakdown Donut Chart (`StorageAnalyzer`, `StorageBreakdownDonutCard`)**: Combines `StorageStatsManager` (`StatFs` fallback) and per-app `UsageStats` to visualize Free, Apps & Data, App Caches, Reclaimable Junk, and Media/Other capacity.
+- **Hybrid App Cache Cleaner (`ShizukuCacheCleaner` + `CacheCleanerAccessibilityService`)**:
+  - **Shizuku Power-User Mode** (via `dev.rikka.shizuku:api` & `provider` `13.1.5`): Runs instant `pm trim-caches` IPC across the device without navigating through Settings screens, measuring exact reclaimed MB.
+  - **Accessibility Assistant Fallback**: When Shizuku is not installed/running, automates tapping `Storage & cache -> Clear cache` (strictly avoiding `Clear data` / `Clear storage`) plus manual App Info links.
+- **Junk Cleaner (`JunkScanner`, `JunkCategorizer`)**: Obsolete APKs, `.tmp`/`.log`/`.bak` artifacts, `.thumbnails`, and bottom-up empty folders.
+- **Duplicate File Finder (`DuplicateFileScanner`)**: Three-stage pipeline (file size grouping → 16 KB head+tail partial hash → full SHA-256 verification) preserving the oldest copy cleanly.
+- **Large File Explorer (`LargeFileScanner`)**: Surfaces files `>= 25 MB` filterable by Video, APKs & Archives, Documents, and Audio.
+- **Messenger Media Cleaner (`MessengerMediaScanner`)**: Organizes accessible WhatsApp, WhatsApp Business, and Telegram folders (`.Statuses`, Sent copies, Voice Notes, Media, Documents).
+- **Strict Safe Deletion (`SafeFileDeleter`)**: Every delete operation validates canonical paths inside `/storage/emulated/0`, blocks symlinks and restricted system trees, deletes only scanned paths allowed by the active session, removes empty folders bottom-up, and refreshes `MediaStore`.
 
-```mermaid
-flowchart LR
-    UI["Compose UI Screens\n(Dashboard, AppScan, Cleaner,\nCache, Auditor, History, Settings)"] --> VM["ViewModels\n(StateFlow + UiEvents)"]
-    VM --> UC["Domain Use Cases\n(Pure Kotlin)"]
-    UC --> REPO["Repository Interfaces"]
-    REPO --> IMPL["Data Implementations\n(Room, DataStore, Scanners, Assets)"]
-    IMPL --> SYS["Android Platform APIs\n(PackageManager, StorageStatsManager,\nDevicePolicyManager, AppOpsManager)"]
-    WORKER["ProtectionService & WorkManager\n(@HiltWorker + BootReceiver)"] --> REPO
-```
+---
+
+## 🏗️ Architecture & UI
+
+Cyphora uses a four-tab layout (**Overview**, **Security**, **Storage**, **Settings**) designed around calm matte-carbon / daylight-alabaster surfaces, hairline structural dividers, tabular numerals (`tnum`), adaptive tablet `NavigationRail`, and a bespoke monolithic geometric brand mark:
 
 ```text
 com.shieldguard.app
-├── domain/        # Pure Kotlin models, repository interfaces, deterministic use cases
-├── data/          # Room entities/DAOs/DB, DataStore prefs, threats.json loader, scanners
-├── di/            # Hilt modules (Dispatchers qualifiers, Room/WorkManager, repository binds)
-├── worker/        # ProtectionService, PackageAddedReceiver, BootReceiver, HiltWorkers, notifications
-└── ui/            # Material 3 theme, adaptive NavBar/NavRail, components, 7 screens + ViewModels
+├── domain/        # Models, repository contracts, HealthScore + Scan + Optimizer use cases
+├── data/          # Room (Whitelist, ScanHistory), DataStore prefs, ECDSA verifier, YARA/ML/Storage scanners
+├── di/            # Hilt modules (@IoDispatcher/@DefaultDispatcher, Room, WorkManager)
+├── worker/        # ShizukuCacheCleaner, CacheCleanerCoordinator, AccessibilityService, ProtectionService, HiltWorkers
+└── ui/            # Tactile Carbon/Light Material 3 theme, HealthGauge, StorageDonutChart, Navigation & Screens
 ```
 
 ---
 
 ## 🔒 Zero-Network Privacy
 
-Cyphora declares **no `INTERNET` permission** in `AndroidManifest.xml`. Every APK SHA-256 hash check, permission audit, storage walk, and database query executes 100% locally on your device.
+Cyphora declares **zero `INTERNET` permission** in `AndroidManifest.xml`. Every APK digest, YARA scan, ML classification, ECDSA signature check, and storage cleanup runs 100% locally.
 
 ---
 
 ## 🚀 Build & Run
 
-### Option 1: Install the Prebuilt APK
-The debug APK is saved directly in the repository root:
 ```bash
+# Install debug build directly from project root
 adb install -r Cyphora.apk
-```
 
-### Option 2: Build & Verify from Source
-1. Ensure **Android SDK Platform 35**, **Build-Tools 35.0.0**, and **JDK 17+** are installed, and set `sdk.dir=...` in `local.properties`.
-2. Build the debug APK (also copies `Cyphora.apk` to the project root):
-   ```bash
-   ./gradlew assembleDebug
-   ```
-3. Run all unit tests (`25` tests across 8 suites):
-   ```bash
-   ./gradlew testDebugUnitTest
-   ```
-4. Run Android Lint:
-   ```bash
-   ./gradlew lintDebug
-   ```
-5. Build the R8-minified & resource-shrunk release APK:
-   ```bash
-   ./gradlew assembleRelease
-   ```
+# Build debug APK (copies output to ./Cyphora.apk)
+./gradlew assembleDebug
+
+# Run all 36 unit tests across 12 suites
+./gradlew testDebugUnitTest
+
+# Run Android Lint checks (0 errors)
+./gradlew lintDebug
+
+# Build R8-minified & shrunk release APK
+./gradlew assembleRelease
+```
 
 ---
 
 ## 🧪 Verification & Testing
 
-- **`./gradlew assembleDebug`**: Passed (`Cyphora.apk` generated in project root).
-- **`./gradlew assembleRelease`**: Passed (verified R8 full shrinking, `proguard-rules.pro`, and `lintVitalRelease`).
-- **`./gradlew lintDebug`**: Passed with **0 errors**.
-- **`./gradlew testDebugUnitTest`**: **25 / 25 unit tests passed**:
-  - `CalculateHealthScoreUseCaseTest` (5 tests) — score penalties, whitelist exclusion, linear junk scaling, 7-day staleness, clamping
-  - `AppThreatEvaluatorTest` (5 tests) — known hash match, Accessibility+Overlay/SMS combos (enabled vs disabled), device admin, hidden icon heuristics, system/self/whitelist exclusions
-  - `HashCalculatorTest` (4 tests) — empty vector, EICAR vector, >8 KB streaming, base + split APKs
-  - `SafeFileDeleterTest` (3 tests) — latest-scan allowlist, traversal guard, `/Android/media` cleanup vs `/Android/data` & `/Android/obb` protection, bottom-up removal
-  - `CacheCleanerCoordinatorTest` (3 tests) — safe Clear Cache / confirmation label matching and rejection of destructive data/storage buttons
-  - `AppDatabaseDaoTest` (2 tests, Robolectric SDK 35) — in-memory Room `WhitelistDao` & `ScanHistoryDao`
-  - `JunkCategorizerTest` (2 tests) — APK statuses, `.tmp`/`.log`/`.bak`, `.thumbnails`, bottom-up empty folder rules
-  - `ThreatSignatureMatcherTest` (1 test) — `threats.json` parsing & O(1) case-insensitive lookup
+- **`./gradlew testDebugUnitTest`**: **36 / 36 unit tests passed (0 failed, 0 skipped)** across 12 test suites:
+  - `SignedThreatBundleVerifierTest` (3) — valid ECDSA P-256 bundled signature verification, payload tamper rejection, monotonic anti-rollback enforcement
+  - `YaraRuleEngineTest` (2) — hex wildcard ELF detection, UTF-16LE AXML manifest strings, `ALL` regex+text DEX/ZIP rule matching
+  - `MalwareMlClassifierTest` (2) — low false-positive rate on Play Store apps, CRITICAL scoring & attribution ordering on trojan feature vectors
+  - `AppThreatEvaluatorTest` (6) — SHA-256 signatures, Accessibility+Overlay/SMS combos, Notification Listeners, Debug certs, YARA & ML propagation, Device Admin, Hidden Icon, exclusions
+  - `DuplicateAndStorageScannersTest` (3) — size + quick-partial + full-SHA-256 duplicate deduplication, large file filtering, WhatsApp/Telegram category classification
+  - `CalculateHealthScoreUseCaseTest` (5), `HashCalculatorTest` (4), `SafeFileDeleterTest` (3), `CacheCleanerCoordinatorTest` (3), `AppDatabaseDaoTest` (2), `JunkCategorizerTest` (2), `ThreatSignatureMatcherTest` (1)
+- **`./gradlew lintDebug`**: **0 errors**.
+- **`./gradlew assembleDebug`** & **`./gradlew assembleRelease`**: **BUILD SUCCESSFUL** with `R8` minification and `Cyphora.apk` exported to project root.
 
 ---
 
 ## ⚠️ Platform Limitations & Disclosures
 
-- **Seed Signature Database**: `app/src/main/assets/threats.json` is an offline **seed signature list** (including the standard documented EICAR test SHA-256 `275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f`), not a commercial threat intelligence feed, and is designed to be swapped or updated cleanly.
-- **Other Apps' Caches**: Modern Android forbids third-party apps from deleting other apps' private cache directories via direct filesystem calls; Cyphora supports **One-Click Bulk Clearing** via the optional user-enabled `CacheCleanerAccessibilityService` automating System Settings (`Storage & cache -> Clear cache`), `StorageManager.ACTION_CLEAR_APP_CACHE` where supported, and direct manual App Info links.
-- **Device Administrators**: Android prevents apps from revoking another app's active Device Admin status programmatically; findings open **Security Settings** (`ACTION_SECURITY_SETTINGS`).
-- **Google Play Policy Declarations**: Distributing an APK requesting `QUERY_ALL_PACKAGES` and `MANAGE_EXTERNAL_STORAGE` on Google Play requires permitted-use declarations for Device Security / App Inventory and File Management.
+- **Seed Threat Bundle**: `app/src/main/assets/threat_bundle.json` provides a signed offline seed database, YARA rules, and local ML model (including standard EICAR test signatures). Users can import newer signed `.json` bundles manually from local storage; no cloud lookups are performed.
+- **Third-Party App Caches**: Unprivileged Android apps cannot directly unlink private caches of other apps. Cyphora supports **Shizuku Power-User Mode** (`pm trim-caches` via user-granted Shizuku IPC) alongside the optional `CacheCleanerAccessibilityService` assistant and System App Info links.
+- **Device Administrators & Notification Listeners**: Android requires user confirmation in system settings (`ACTION_SECURITY_SETTINGS` / `ACTION_NOTIFICATION_LISTENER_SETTINGS`) to revoke elevated privileges held by other packages.
+- **Play Console Declarations**: `QUERY_ALL_PACKAGES` and `MANAGE_EXTERNAL_STORAGE` require Google Play permitted-use declarations for device security auditing and file management utilities.
