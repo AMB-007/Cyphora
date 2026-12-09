@@ -34,6 +34,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!--
+        Declared solely for Android's kernel network socket capability needed by built-in
+        local Wireless Debugging (NsdManager mDNS discovery & TLS 1.3 connection to the
+        device's own adbd daemon). Cyphora sends zero telemetry and contacts zero remote servers.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 
     <application
         android:name=".CyphoraApplication"
@@ -108,6 +116,10 @@
 
         <receiver
             android:name=".worker.ThreatNotificationActionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".worker.AdbPairingReceiver"
             android:exported="false" />
 
         <!-- Remove default WorkManager initializer so Configuration.Provider + HiltWorkerFactory are used -->

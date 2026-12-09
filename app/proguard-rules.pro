@@ -41,3 +41,8 @@
 -keep class moe.shizuku.** { *; }
 -dontwarn rikka.shizuku.**
 -dontwarn moe.shizuku.**
+
+# Built-in Wireless ADB & SPAKE2 / BouncyCastle
+-keep class io.github.muntashirakon.adb.** { *; }
+-dontwarn io.github.muntashirakon.adb.**
+-dontwarn org.bouncycastle.**
