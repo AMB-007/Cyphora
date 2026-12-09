@@ -32,6 +32,7 @@ class PreferencesRepositoryImpl @Inject constructor(
         val REALTIME_PROTECTION = booleanPreferencesKey("realtime_protection_enabled")
         val SCHEDULED_SCAN_ENABLED = booleanPreferencesKey("scheduled_scan_enabled")
         val SCHEDULED_INTERVAL_HOURS = longPreferencesKey("scheduled_interval_hours")
+        val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
         val LAST_SCAN_TIMESTAMP = longPreferencesKey("last_scan_timestamp")
         val LAST_HEALTH_SCORE = intPreferencesKey("last_health_score")
         val LAST_APPS_SCANNED = intPreferencesKey("last_apps_scanned")
@@ -52,6 +53,7 @@ class PreferencesRepositoryImpl @Inject constructor(
                 realTimeProtectionEnabled = prefs[Keys.REALTIME_PROTECTION] ?: false,
                 scheduledScanEnabled = prefs[Keys.SCHEDULED_SCAN_ENABLED] ?: false,
                 scheduledInterval = interval,
+                useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: false,
                 lastScanTimestamp = prefs[Keys.LAST_SCAN_TIMESTAMP],
                 lastKnownHealthScore = prefs[Keys.LAST_HEALTH_SCORE],
                 lastAppsScanned = prefs[Keys.LAST_APPS_SCANNED] ?: 0,
@@ -75,6 +77,12 @@ class PreferencesRepositoryImpl @Inject constructor(
     override suspend fun setScheduledInterval(interval: ScheduledScanInterval) {
         context.cyphoraDataStore.edit { prefs ->
             prefs[Keys.SCHEDULED_INTERVAL_HOURS] = interval.hours
+        }
+    }
+
+    override suspend fun setUseDynamicColor(enabled: Boolean) {
+        context.cyphoraDataStore.edit { prefs ->
+            prefs[Keys.USE_DYNAMIC_COLOR] = enabled
         }
     }
 
