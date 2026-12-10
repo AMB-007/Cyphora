@@ -13,7 +13,7 @@
 [![Lint](https://img.shields.io/badge/Android%20Lint-0%20Errors-16A34A?style=for-the-badge)](#-verification--testing)
 
 <p>
-  <strong>Cyphora</strong> (package <code>com.shieldguard.app</code>) is a local, offline-first Android security suite and storage organizer built with Kotlin and Jetpack Compose. It evaluates installed packages and standalone <code>.apk</code> archives using SHA-256 hash matching, local YARA-style DEX/Manifest inspection, certificate and permission heuristics, and an explainable on-device ML risk classifier backed by an ECDSA-signed offline intelligence bundle—plus built-in standalone Wireless ADB (TLS 1.3 + SPAKE2+) instant cache clearing without requiring external apps.
+  <strong>Cyphora</strong> (package <code>com.shieldguard.app</code>) is a local, offline-first Android security suite and storage organizer built with Kotlin and Jetpack Compose. It evaluates installed packages and standalone <code>.apk</code> archives using SHA-256 hash matching, local YARA-style DEX/Manifest inspection, certificate and permission heuristics, and an explainable on-device ML risk classifier backed by an ECDSA-signed offline intelligence bundle—plus Android 11+ Quick Clear (<code>ACTION_CLEAR_APP_CACHE</code>) and junk/duplicate/messenger cleanup with zero network permissions.
 </p>
 
 [Download Debug APK (`Cyphora.apk`)](./Cyphora.apk) · [Multi-Layer Engine](#-multi-layered-offline-threat-engine) · [Storage Hub](#-storage--optimizer-hub) · [Architecture](#-architecture) · [Build & Verification](#-build--run)
@@ -38,8 +38,7 @@
 ![Room](https://img.shields.io/badge/Room%20DB-2.7.2-10B981?style=for-the-badge&logo=sqlite&logoColor=white)
 ![DataStore](https://img.shields.io/badge/DataStore-1.1.7-059669?style=for-the-badge)
 ![WorkManager](https://img.shields.io/badge/WorkManager-2.10.5%20%2B%20Hilt--Work-0284C7?style=for-the-badge)
-![Wireless ADB](https://img.shields.io/badge/Wireless%20ADB-TLS%201.3%20%2B%20SPAKE2%2B-0F766E?style=for-the-badge)
-![Shizuku](https://img.shields.io/badge/Shizuku%20IPC-13.1.5%20Optional-2563EB?style=for-the-badge)
+![Zero Internet](https://img.shields.io/badge/Network%20Access-Zero%20Permissions-0F766E?style=for-the-badge)
 ![ECDSA](https://img.shields.io/badge/SHA256withECDSA-P--256%20Verified-0E7C55?style=for-the-badge)
 ![Kotlinx Serialization](https://img.shields.io/badge/kotlinx.serialization-1.9.0-EC4899?style=for-the-badge)
 
@@ -73,10 +72,9 @@ All scanning layers execute locally in memory-bounded IO parallelism (`Semaphore
 ## 🧹 Storage & Optimizer Hub
 
 - **Storage Breakdown Donut Chart (`StorageAnalyzer`, `StorageBreakdownDonutCard`)**: Combines `StorageStatsManager` (`StatFs` fallback) and per-app `UsageStats` to visualize Free, Apps & Data, App Caches, Reclaimable Junk, and Media/Other capacity.
-- **Hybrid App Cache Cleaner (`LocalAdbCacheCleaner` + `ShizukuCacheCleaner` + System Quick Clear)**:
-  - **Built-In Wireless ADB (Standalone Power Mode, Android 11+)**: Bundles TLS 1.3 + SPAKE2+ (`libadb-android:3.1.1`) + 2048-bit RSA/X.509 certificate persistence (`AdbKeyStoreManager`) + notification-shade `RemoteInput` & mDNS auto-discovery (`AdbPairingReceiver`), enabling one-tap `pm trim-caches` clearing directly inside Cyphora with zero second app needed.
-  - **Optional Shizuku / Sui Mode**: Also supports `dev.rikka.shizuku:api` & `provider` `13.1.5` when already active (including rooted Sui).
-  - **System Cache Prompt Fallback (Zero Developer Options)**: Launches Android 11+ `StorageManager.ACTION_CLEAR_APP_CACHE` free-space confirmation directly inside Android without requesting `BIND_ACCESSIBILITY_SERVICE`, alongside per-app App Info shortcuts.
+- **App Cache Inspector & Android Quick Clear (`StorageStatsManager` + `StorageManager.ACTION_CLEAR_APP_CACHE`)**:
+  - Uses `StorageStatsManager` (with Usage Access disclosure) to measure total and per-app cache footprints.
+  - Offers one-tap **Android Quick Clear** (`StorageManager.ACTION_CLEAR_APP_CACHE` on Android 11+, verifying `MANAGE_EXTERNAL_STORAGE` first via an explicit rationale flow) alongside direct per-app System App Info shortcuts—requiring zero Developer Options, zero root, zero external apps, and zero `BIND_ACCESSIBILITY_SERVICE`.
 - **Junk Cleaner (`JunkScanner`, `JunkCategorizer`)**: Obsolete APKs, `.tmp`/`.log`/`.bak` artifacts, `.thumbnails`, and bottom-up empty folders.
 - **Duplicate File Finder (`DuplicateFileScanner`)**: Three-stage pipeline (file size grouping → 16 KB head+tail partial hash → full SHA-256 verification) preserving the oldest copy cleanly.
 - **Large File Explorer (`LargeFileScanner`)**: Surfaces files `>= 25 MB` filterable by Video, APKs & Archives, Documents, and Audio.
@@ -94,7 +92,7 @@ com.shieldguard.app
 ├── domain/        # Models, repository contracts, HealthScore + Scan + Optimizer use cases
 ├── data/          # Room (Whitelist, ScanHistory), DataStore prefs, ECDSA verifier, YARA/ML/Storage scanners
 ├── di/            # Hilt modules (@IoDispatcher/@DefaultDispatcher, Room, WorkManager)
-├── worker/        # LocalAdbCacheCleaner, AdbKeyStoreManager, Shizuku, ProtectionService, HiltWorkers
+├── worker/        # ProtectionService, PackageAddedReceiver, BootReceiver, PeriodicScanWorker, Notifications
 └── ui/            # Tactile Carbon/Light Material 3 theme, HealthGauge, StorageDonutChart, Navigation & Screens
 ```
 
@@ -102,7 +100,7 @@ com.shieldguard.app
 
 ## 🔒 Local-Only Architecture & Privacy
 
-Cyphora sends **zero telemetry and connects to zero external servers**. `android.permission.INTERNET`, `ACCESS_NETWORK_STATE`, and `ACCESS_WIFI_STATE` are declared solely because Android's kernel requires them to open `NsdManager` mDNS discovery and local loopback/LAN TLS 1.3 sockets (`isLoopbackAddress || isSiteLocalAddress`) to the device's own `adbd` Wireless Debugging daemon. Every signature check, YARA scan, ML score, and storage cleanup remains 100% local on your device.
+Cyphora sends **zero telemetry, declares zero `INTERNET` or `ACCESS_WIFI_STATE` permissions, and connects to zero external servers**. (AndroidX WorkManager transitively merges read-only `ACCESS_NETWORK_STATE` for job scheduling metadata; with no `INTERNET` permission, Android's sandbox physically blocks network sockets.) Every signature check, YARA scan, ML score, and storage cleanup runs 100% locally on your device.
 
 ---
 
@@ -130,7 +128,7 @@ adb install -r Cyphora.apk
 ## 🧪 Verification & Testing
 
 - **`./gradlew testDebugUnitTest`**: **38 / 38 unit tests passed (0 failed, 0 skipped)** across 12 test suites:
-  - `LocalAdbIdentityAndCleanerTest` (3) — 2048-bit RSA + self-signed X.509 cert verification, 6-digit pairing validation, non-local IP rejection
+  - `AppCacheViewModelTest` (3) — usage/storage access state tracking, native `ACTION_CLEAR_APP_CACHE` freed-byte accounting, dismissed/canceled banner handling and reset
   - `SignedThreatBundleVerifierTest` (3) — valid ECDSA P-256 bundled signature verification, payload tamper rejection, monotonic anti-rollback enforcement
   - `YaraRuleEngineTest` (3) — hex wildcard ELF detection, UTF-16LE AXML manifest strings, `ALL` regex+text DEX/ZIP rule matching, and `256 KB` streaming chunk-boundary overlap verification
   - `MalwareMlClassifierTest` (2) — low false-positive rate on Play Store apps, CRITICAL scoring & attribution ordering on trojan feature vectors
@@ -145,7 +143,7 @@ adb install -r Cyphora.apk
 ## ⚠️ Platform Limitations & Disclosures
 
 - **Seed Threat Bundle**: `app/src/main/assets/threat_bundle.json` provides a signed offline seed database, YARA rules, and local ML model (including standard EICAR test signatures). Users can import newer signed `.json` bundles manually from local storage; no cloud lookups are performed.
-- **Third-Party App Caches**: Unprivileged Android apps cannot directly unlink private caches of other apps. Cyphora supports **Built-In Wireless ADB** (`pm trim-caches`), optional **Shizuku / Sui Mode**, Android 11+ native **`StorageManager.ACTION_CLEAR_APP_CACHE`**, and per-app App Info links.
+- **Third-Party App Caches**: Unprivileged Android apps cannot directly unlink private caches of other apps. Cyphora uses Android 11+ native **`StorageManager.ACTION_CLEAR_APP_CACHE`** (`MANAGE_EXTERNAL_STORAGE` required) alongside per-app System App Info links. Because it triggers an OS-controlled confirmation prompt, Android itself decides which inactive/eligible caches to reclaim, while `BIND_ACCESSIBILITY_SERVICE`, Wireless ADB, and Shizuku are intentionally excluded.
 - **Google Play Protect & Sideloading**: Cyphora does not declare any Play Protect Enhanced Fraud Protection trigger permissions (`BIND_ACCESSIBILITY_SERVICE`, `READ_SMS`, `RECEIVE_SMS`, `BIND_NOTIFICATION_LISTENER_SERVICE`). Note that sideloading a debug-signed APK (`Cyphora.apk`) from outside Google Play can still prompt standard unknown-source / unverified-developer verification on strict devices; installing via `adb install -r Cyphora.apk` or publishing a release-signed build with Google Play permitted-use declarations avoids generic sideload prompts.
 - **Device Administrators & Notification Listeners**: Android requires user confirmation in system settings (`ACTION_SECURITY_SETTINGS` / `ACTION_NOTIFICATION_LISTENER_SETTINGS`) to revoke elevated privileges held by other packages.
 - **Play Console Declarations**: `QUERY_ALL_PACKAGES` and `MANAGE_EXTERNAL_STORAGE` require Google Play permitted-use declarations for device security auditing and file management utilities.
