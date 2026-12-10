@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Android
@@ -196,10 +197,10 @@ fun PreInstallApkScreen(
                 )
             }
 
-            items(
+            itemsIndexed(
                 items = report.findings,
-                key = { "${it.type.name}_${it.reasons.firstOrNull().orEmpty()}" },
-            ) { finding ->
+                key = { index, it -> "${index}_${it.type.name}_${it.reasons.firstOrNull().orEmpty()}" },
+            ) { _, finding ->
                 FindingCard(
                     finding = finding,
                     onWhitelist = {},

@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -240,10 +240,10 @@ fun AppScanScreen(
                 }
             }
         } else {
-            items(
+            itemsIndexed(
                 items = uiState.findings,
-                key = { "${it.packageName}_${it.type.name}" },
-            ) { finding ->
+                key = { index, item -> "${index}_${item.packageName}_${item.type.name}" },
+            ) { _, finding ->
                 FindingCard(
                     finding = finding,
                     onWhitelist = { viewModel.whitelistPackage(finding) },
