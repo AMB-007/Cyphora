@@ -2,9 +2,11 @@ package com.shieldguard.app.data.scanner
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.service.notification.NotificationListenerService
 import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -20,7 +22,7 @@ data class NotificationListenerSnapshot(
 
 /**
  * Detects packages declaring or actively granted [Manifest.permission.BIND_NOTIFICATION_LISTENER_SERVICE],
- * which allows continuous reading of incoming OTPs, banking alerts, and messages.
+ * using lightweight [PackageManager.queryIntentServices] instead of dumping all package manifests over Binder.
  */
 @Singleton
 class NotificationListenerDetector @Inject constructor(
@@ -32,18 +34,30 @@ class NotificationListenerDetector @Inject constructor(
         }.getOrDefault(emptySet())
 
         val pm = context.packageManager
-        val installed = runCatching {
+        val listenerIntent = Intent(NotificationListenerService.SERVICE_INTERFACE)
+        @Suppress("DEPRECATION")
+        val resolvedServices = runCatching {
+            val flags = PackageManager.MATCH_DISABLED_COMPONENTS
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_SERVICES.toLong()))
+                pm.queryIntentServices(
+                    listenerIntent,
+                    PackageManager.ResolveInfoFlags.of(flags.toLong()),
+                )
             } else {
-                @Suppress("DEPRECATION")
-                pm.getInstalledPackages(PackageManager.GET_SERVICES)
+                pm.queryIntentServices(listenerIntent, flags)
             }
         }.getOrDefault(emptyList())
 
-        val declared = installed.mapNotNull { pkgInfo ->
-            if (declaresNotificationListener(pkgInfo)) pkgInfo.packageName else null
-        }.toSet()
+        val declared = resolvedServices
+            .mapNotNull { info ->
+                val svc = info.serviceInfo ?: return@mapNotNull null
+                if (svc.permission == Manifest.permission.BIND_NOTIFICATION_LISTENER_SERVICE) {
+                    svc.packageName
+                } else {
+                    null
+                }
+            }
+            .toSet()
 
         return NotificationListenerSnapshot(
             enabledPackages = enabled,

@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.OpenableColumns
 import com.shieldguard.app.data.assets.ThreatAssetLoader
 import com.shieldguard.app.data.scanner.ApkMlFeatureInput
+import com.shieldguard.app.data.scanner.ApkStaticSignals
 import com.shieldguard.app.data.scanner.AppThreatEvaluator
 import com.shieldguard.app.data.scanner.ExtraSecuritySignals
 import com.shieldguard.app.data.scanner.HashCalculator
@@ -18,6 +19,7 @@ import com.shieldguard.app.data.scanner.NotificationListenerSnapshot
 import com.shieldguard.app.data.scanner.PackageInfoProvider
 import com.shieldguard.app.data.scanner.SigningCertificateInspector
 import com.shieldguard.app.data.scanner.UnusedAppsProvider
+import com.shieldguard.app.data.scanner.YaraApkScanOutput
 import com.shieldguard.app.data.scanner.YaraRuleEngine
 import com.shieldguard.app.di.IoDispatcher
 import com.shieldguard.app.domain.model.AppScanOutput
@@ -33,12 +35,15 @@ import com.shieldguard.app.domain.model.ThreatType
 import com.shieldguard.app.domain.repository.AppSecurityRepository
 import com.shieldguard.app.domain.repository.WhitelistRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -64,6 +69,8 @@ class AppSecurityRepositoryImpl @Inject constructor(
     private val whitelistRepository: WhitelistRepository,
 ) : AppSecurityRepository {
 
+    private val yaraScanMutex = Mutex()
+
     override suspend fun scanInstalledApps(
         onProgress: (AppScanProgress) -> Unit,
     ): AppScanOutput = withContext(ioDispatcher) {
@@ -72,34 +79,57 @@ class AppSecurityRepositoryImpl @Inject constructor(
         val whitelisted = whitelistRepository.getWhitelistedPackageNames()
         val notifSnapshot = notificationListenerDetector.captureSnapshot()
 
-        val total = packages.size
+        val targetPackages = packages.filterNot { pkg ->
+            pkg.isSystemApp || pkg.packageName == packageInfoProvider.selfPackageName
+        }
+
+        val total = targetPackages.size
+        if (total == 0) {
+            onProgress(AppScanProgress(0, 0, "", 0))
+            return@withContext AppScanOutput(appsScanned = packages.size, findings = emptyList())
+        }
+
         val completed = AtomicInteger(0)
+        val findingsCount = AtomicInteger(0)
+        val lastProgressAt = java.util.concurrent.atomic.AtomicLong(0L)
         val findings = java.util.Collections.synchronizedList(mutableListOf<ThreatFinding>())
         val semaphore = Semaphore(HASH_PARALLELISM)
 
         coroutineScope {
-            packages.map { pkg ->
+            targetPackages.map { pkg ->
                 async {
                     semaphore.withPermit {
                         coroutineContext.ensureActive()
-                        val pkgFindings = evaluateInstalledPackage(
-                            pkg = pkg,
-                            bundle = bundle,
-                            whitelisted = whitelisted,
-                            notifSnapshot = notifSnapshot,
-                        )
+                        val pkgFindings = try {
+                            evaluateInstalledPackage(
+                                pkg = pkg,
+                                bundle = bundle,
+                                whitelisted = whitelisted,
+                                notifSnapshot = notifSnapshot,
+                            )
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (_: Throwable) {
+                            emptyList()
+                        }
                         if (pkgFindings.isNotEmpty()) {
                             findings.addAll(pkgFindings)
+                            findingsCount.addAndGet(pkgFindings.size)
                         }
                         val count = completed.incrementAndGet()
-                        onProgress(
-                            AppScanProgress(
-                                scannedCount = count,
-                                totalCount = total,
-                                currentPackage = pkg.appLabel.ifBlank { pkg.packageName },
-                                findingsCount = findings.size,
-                            ),
-                        )
+                        val now = System.currentTimeMillis()
+                        val prev = lastProgressAt.get()
+                        if (count == total || now - prev >= 120L) {
+                            lastProgressAt.set(now)
+                            onProgress(
+                                AppScanProgress(
+                                    scannedCount = count,
+                                    totalCount = total,
+                                    currentPackage = pkg.appLabel.ifBlank { pkg.packageName },
+                                    findingsCount = findingsCount.get(),
+                                ),
+                            )
+                        }
                     }
                 }
             }.awaitAll()
@@ -235,16 +265,19 @@ class AppSecurityRepositoryImpl @Inject constructor(
                             ),
                         )
                     }
-                    yaraOutput.hits.forEach { hit ->
+                    if (yaraOutput.hits.isNotEmpty()) {
+                        val highestSeverity = yaraOutput.hits.minByOrNull { it.severity.ordinal }?.severity ?: Severity.HIGH
                         add(
                             ThreatFinding(
                                 packageName = pkgName,
                                 appLabel = appLabel,
                                 versionName = versionName,
                                 type = ThreatType.YARA_MATCH,
-                                severity = hit.severity,
-                                reasons = listOf("[${hit.ruleId}] ${hit.ruleName}: ${hit.description}") +
-                                    hit.matchedEvidence.take(4).map { "Matched: $it" },
+                                severity = highestSeverity,
+                                reasons = yaraOutput.hits.flatMap { hit ->
+                                    listOf("[${hit.ruleId}] ${hit.ruleName}: ${hit.description}") +
+                                        hit.matchedEvidence.take(2).map { "Evidence: $it" }
+                                },
                                 sha256 = sha256,
                             ),
                         )
@@ -336,15 +369,20 @@ class AppSecurityRepositoryImpl @Inject constructor(
         whitelisted: Set<String>,
         notifSnapshot: NotificationListenerSnapshot,
     ): List<ThreatFinding> {
-        val apkHashes = hashCalculator.hashApkFiles(pkg.baseApkPath, pkg.splitApkPaths)
         if (pkg.isSystemApp || pkg.packageName == packageInfoProvider.selfPackageName || pkg.packageName in whitelisted) {
             return emptyList()
         }
 
+        val apkHashes = hashCalculator.hashApkFiles(pkg.baseApkPath, pkg.splitApkPaths)
+
         val yaraOutput = pkg.baseApkPath
             ?.takeIf { it.isNotBlank() }
-            ?.let { yaraRuleEngine.scanApkFile(File(it), bundle.yaraRules) }
-            ?: com.shieldguard.app.data.scanner.YaraApkScanOutput(emptyList(), com.shieldguard.app.data.scanner.ApkStaticSignals())
+            ?.let { path ->
+                yaraScanMutex.withLock {
+                    yaraRuleEngine.scanApkFile(File(path), bundle.yaraRules)
+                }
+            }
+            ?: YaraApkScanOutput(emptyList(), ApkStaticSignals())
 
         val certInfo = signingCertificateInspector.inspectInstalledPackage(pkg.packageName)
         val notifDeclared = notifSnapshot.isDeclared(pkg.packageName)
@@ -418,7 +456,7 @@ class AppSecurityRepositoryImpl @Inject constructor(
     }.getOrNull()
 
     companion object {
-        private const val HASH_PARALLELISM = 4
+        private const val HASH_PARALLELISM = 2
 
         private val SURVEILLANCE_PERMS = setOf(
             Manifest.permission.CAMERA,

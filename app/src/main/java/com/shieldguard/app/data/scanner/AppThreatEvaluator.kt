@@ -69,18 +69,22 @@ class AppThreatEvaluator @Inject constructor() {
             )
         }
 
-        // 2. YARA-style DEX/Manifest/Asset rules
-        for (hit in extra.yaraHits) {
+        // 2. YARA-style DEX/Manifest/Asset rules (merged into one card per app so lists stay deduplicated)
+        if (extra.yaraHits.isNotEmpty()) {
+            val highestSeverity = extra.yaraHits.minByOrNull { it.severity.ordinal }?.severity ?: Severity.HIGH
+            val mergedReasons = buildList {
+                extra.yaraHits.forEach { hit ->
+                    add("[${hit.ruleId}] ${hit.ruleName} (${hit.family}): ${hit.description}")
+                    hit.matchedEvidence.take(2).forEach { ev -> add("Evidence: $ev") }
+                }
+            }
             findings += ThreatFinding(
                 packageName = pkg.packageName,
                 appLabel = pkg.appLabel,
                 versionName = pkg.versionName,
                 type = ThreatType.YARA_MATCH,
-                severity = hit.severity,
-                reasons = buildList {
-                    add("[${hit.ruleId}] ${hit.ruleName} (${hit.family}): ${hit.description}")
-                    hit.matchedEvidence.take(4).forEach { ev -> add("Matched: $ev") }
-                },
+                severity = highestSeverity,
+                reasons = mergedReasons,
                 sha256 = primaryHash,
             )
         }

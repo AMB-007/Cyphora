@@ -270,12 +270,26 @@ class AndroidPackageInfoProvider @Inject constructor(
     }
 
     private fun getInstalledPackageInfosCompat(pm: PackageManager): List<PackageInfo> {
-        val flags = PACKAGE_QUERY_FLAGS
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(flags.toLong()))
-        } else {
-            @Suppress("DEPRECATION")
-            pm.getInstalledPackages(flags)
+        val basicInfos = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getInstalledPackages(0)
+            }
+        }.getOrDefault(emptyList())
+
+        return basicInfos.map { baseInfo ->
+            val appInfo = baseInfo.applicationInfo
+            val isSystem = appInfo != null && (
+                (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
+                    (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                )
+            if (isSystem) {
+                baseInfo
+            } else {
+                getPackageInfoCompat(pm, baseInfo.packageName) ?: baseInfo
+            }
         }
     }
 
@@ -308,8 +322,7 @@ class AndroidPackageInfoProvider @Inject constructor(
         @Suppress("DEPRECATION")
         private const val PACKAGE_QUERY_FLAGS =
             PackageManager.GET_PERMISSIONS or
-                PackageManager.GET_SERVICES or
-                PackageManager.GET_ACTIVITIES
+                PackageManager.GET_SERVICES
 
         /**
          * Headless system-bound service permissions that legitimately do not declare a launcher icon:
