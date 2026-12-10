@@ -1,13 +1,14 @@
 package com.shieldguard.app.ui.screens.cache
 
-import android.Manifest
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.storage.StorageManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -23,37 +24,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Pin
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.WifiTethering
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,18 +52,15 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shieldguard.app.R
-import com.shieldguard.app.domain.model.LocalAdbStatus
-import com.shieldguard.app.domain.model.ShizukuStatus
+import com.shieldguard.app.domain.model.AppCacheInfo
 import com.shieldguard.app.ui.components.AppIconImage
 import com.shieldguard.app.ui.components.PermissionRationaleDialog
 import com.shieldguard.app.ui.components.formatBytes
@@ -87,41 +75,40 @@ fun AppCacheScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val semantics = LocalCyphoraColors.current
-    var showUsageRationale by remember { mutableStateOf(false) }
-    var showManualPairingDialog by remember { mutableStateOf(false) }
+    var showUsageRationale by rememberSaveable { mutableStateOf(false) }
+    var showAllFilesRationale by rememberSaveable { mutableStateOf(false) }
     var beforeSystemPromptBytes by remember { mutableLongStateOf(0L) }
 
-    val openDeveloperSettings = remember(context) {
-        {
-            val devIntent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            runCatching { context.startActivity(devIntent) }
-                .onFailure {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
-                }
-        }
-    }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { _ ->
-        viewModel.startLocalAdbPairingSession(withNotification = true)
-        openDeveloperSettings()
+    val allFilesSettingsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) {
+        viewModel.refresh()
     }
 
     val systemClearCacheLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
-    ) {
-        viewModel.onSystemCachePromptCompleted(beforeSystemPromptBytes)
+    ) { result ->
+        viewModel.onSystemCachePromptCompleted(
+            beforeTotalBytes = beforeSystemPromptBytes,
+            wasCanceled = result.resultCode == Activity.RESULT_CANCELED,
+        )
     }
 
-    val launchSystemCachePrompt = remember(systemClearCacheLauncher, uiState.totalCacheBytes) {
+    val triggerQuickClear = remember(
+        uiState.supportsSystemCachePrompt,
+        uiState.hasStorageAccess,
+        uiState.totalCacheBytes,
+        systemClearCacheLauncher,
+    ) {
         {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                beforeSystemPromptBytes = uiState.totalCacheBytes
-                val intent = Intent(StorageManager.ACTION_CLEAR_APP_CACHE)
-                runCatching { systemClearCacheLauncher.launch(intent) }
+                if (!uiState.hasStorageAccess) {
+                    showAllFilesRationale = true
+                } else {
+                    beforeSystemPromptBytes = uiState.totalCacheBytes
+                    val intent = Intent(StorageManager.ACTION_CLEAR_APP_CACHE)
+                    runCatching { systemClearCacheLauncher.launch(intent) }
+                }
             }
         }
     }
@@ -134,12 +121,6 @@ fun AppCacheScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(uiState.localAdbStatus) {
-        if (uiState.localAdbStatus is LocalAdbStatus.PairedReady && showManualPairingDialog) {
-            showManualPairingDialog = false
-        }
     }
 
     if (showUsageRationale) {
@@ -155,19 +136,22 @@ fun AppCacheScreen(
         )
     }
 
-    if (showManualPairingDialog) {
-        ManualWirelessAdbPairingDialog(
-            status = uiState.localAdbStatus,
-            isBusy = uiState.isAdbPairingBusy,
-            errorMessage = uiState.adbPairingError,
-            onOpenDevOptions = { openDeveloperSettings() },
-            onSubmit = { code, port -> viewModel.submitLocalAdbPairing(code, port) },
-            onDismiss = {
-                showManualPairingDialog = false
-                viewModel.stopLocalAdbPairingSession()
+    if (showAllFilesRationale) {
+        PermissionRationaleDialog(
+            title = stringResource(R.string.cache_all_files_rationale_title),
+            body = stringResource(R.string.cache_all_files_rationale_body),
+            confirmText = stringResource(R.string.action_grant_access),
+            onConfirm = {
+                showAllFilesRationale = false
+                launchAllFilesSettings(context, allFilesSettingsLauncher)
             },
+            onDismiss = { showAllFilesRationale = false },
         )
     }
+
+    val showBottomBar = uiState.supportsSystemCachePrompt &&
+        uiState.hasUsageAccess &&
+        uiState.appCaches.isNotEmpty()
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -176,292 +160,72 @@ fun AppCacheScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 14.dp,
-                bottom = if (uiState.hasUsageAccess && uiState.appCaches.isNotEmpty()) 96.dp else 16.dp,
+                bottom = if (showBottomBar) 96.dp else 16.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // 1. Primary Built-In Wireless ADB Power Card (Zero Extra Apps)
             item {
-                LocalAdbPowerCard(
-                    status = uiState.localAdbStatus,
+                QuickClearHeroCard(
+                    supportsSystemCachePrompt = uiState.supportsSystemCachePrompt,
+                    hasStorageAccess = uiState.hasStorageAccess,
                     totalCacheBytes = uiState.totalCacheBytes,
-                    isCleaning = uiState.isLocalAdbCleaning,
-                    onInstantClear = viewModel::clearAllViaLocalAdb,
-                    onPairViaNotification = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            val granted = ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.POST_NOTIFICATIONS,
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (!granted) {
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                return@LocalAdbPowerCard
-                            }
-                        }
-                        viewModel.startLocalAdbPairingSession(withNotification = true)
-                        openDeveloperSettings()
-                    },
-                    onOpenManualPair = {
-                        viewModel.startLocalAdbPairingSession(withNotification = false)
-                        showManualPairingDialog = true
-                    },
-                    onUnpair = viewModel::unpairLocalAdb,
+                    onFreeCaches = triggerQuickClear,
                 )
             }
 
-            uiState.lastAdbResult?.let { res ->
+            uiState.systemPromptOutcome?.let { outcome ->
                 item {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (res.success) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.errorContainer
-                        },
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        if (res.success) R.string.adb_result_success_title
-                                        else R.string.adb_result_failed_title,
-                                    ),
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                )
-                                TextButton(onClick = viewModel::dismissLocalAdbResult) {
-                                    Text(text = stringResource(R.string.action_close))
-                                }
-                            }
-                            Text(
-                                text = if (res.success) {
-                                    stringResource(
-                                        R.string.shizuku_result_freed,
-                                        formatBytes(context, res.freedBytes),
-                                        res.appsRemainingWithCache,
-                                    )
-                                } else {
-                                    res.message
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 2. Android 11+ Native OS Cache Clean Prompt (Zero Accessibility & Zero Dev Options)
-            if (uiState.supportsSystemCachePrompt) {
-                item {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, semantics.hairline),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                Text(
-                                    text = stringResource(R.string.cache_system_prompt_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                )
-                                Text(
-                                    text = stringResource(R.string.cache_system_prompt_desc),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = { launchSystemCachePrompt() },
-                                shape = RoundedCornerShape(10.dp),
-                            ) {
-                                Text(text = stringResource(R.string.cache_system_prompt_button))
-                            }
-                        }
-                    }
-                }
-            }
-
-            uiState.systemPromptFreedBytes?.let { freedBytes ->
-                item {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.cache_system_prompt_result,
-                                    formatBytes(context, freedBytes),
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = viewModel::dismissSystemPromptBanner) {
-                                Text(text = stringResource(R.string.action_close))
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 3. Shizuku / Sui Optional Mode
-            item {
-                ShizukuStatusCard(
-                    status = uiState.shizukuStatus,
-                    totalCacheBytes = uiState.totalCacheBytes,
-                    isShizukuCleaning = uiState.isShizukuCleaning,
-                    onInstantClear = viewModel::clearAllViaShizuku,
-                    onRequestPermission = viewModel::requestShizukuPermission,
-                    onOpenShizuku = {
-                        if (!viewModel.openShizukuManager()) {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("market://details?id=moe.shizuku.privileged.api"),
-                                    ),
-                                )
-                            }
-                        }
-                    },
-                )
-            }
-
-            uiState.lastShizukuResult?.let { res ->
-                item {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (res.success) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.errorContainer
-                        },
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        if (res.success) R.string.shizuku_result_success_title
-                                        else R.string.shizuku_result_failed_title,
-                                    ),
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                )
-                                TextButton(onClick = viewModel::dismissShizukuResult) {
-                                    Text(text = stringResource(R.string.action_close))
-                                }
-                            }
-                            Text(
-                                text = if (res.success) {
-                                    stringResource(
-                                        R.string.shizuku_result_freed,
-                                        formatBytes(context, res.freedBytes),
-                                        res.appsRemainingWithCache,
-                                    )
-                                } else {
-                                    res.message
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
+                    QuickClearOutcomeBanner(
+                        outcome = outcome,
+                        onDismiss = viewModel::dismissSystemPromptBanner,
+                    )
                 }
             }
 
             if (!uiState.hasUsageAccess) {
                 item {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, semantics.hairline),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                    UsageAccessPromptCard(onGrantClick = { showUsageRationale = true })
+                }
+            } else {
+                uiState.errorMessage?.let { errorMsg ->
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
                         ) {
                             Text(
-                                text = stringResource(R.string.cache_permission_title),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = stringResource(R.string.cache_permission_body),
+                                text = errorMsg,
+                                modifier = Modifier.padding(14.dp),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
                             )
-                            Button(
-                                onClick = { showUsageRationale = true },
-                                shape = RoundedCornerShape(10.dp),
-                            ) {
-                                Text(text = stringResource(R.string.action_grant_access))
-                            }
                         }
                     }
                 }
-            } else {
+
                 if (uiState.isLoading) {
                     item {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), strokeCap = StrokeCap.Round)
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth(),
+                            strokeCap = StrokeCap.Round,
+                        )
                     }
                 } else {
                     item {
-                        val allSelected = uiState.appCaches.isNotEmpty() &&
-                            uiState.selectedCount == uiState.appCaches.size
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column {
-                                Text(
-                                    text = "${stringResource(R.string.cache_total_header)}: ${formatBytes(context, uiState.totalCacheBytes)}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                )
-                                Text(
-                                    text = stringResource(
-                                        R.string.cache_selected_summary,
-                                        uiState.selectedCount,
-                                        uiState.appCaches.size,
-                                        formatBytes(context, uiState.selectedCacheBytes),
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = viewModel::refresh) {
-                                    Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.action_rescan))
-                                }
-                                TextButton(onClick = viewModel::toggleSelectAll) {
-                                    Text(text = stringResource(R.string.cache_select_all))
-                                }
-                                Checkbox(
-                                    checked = allSelected,
-                                    onCheckedChange = { viewModel.toggleSelectAll() },
+                            Text(
+                                text = "${stringResource(R.string.cache_total_header)}: ${formatBytes(context, uiState.totalCacheBytes)}",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            IconButton(onClick = viewModel::refresh) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = stringResource(R.string.action_rescan),
                                 )
                             }
                         }
@@ -476,119 +240,57 @@ fun AppCacheScreen(
                             )
                         }
                     } else {
-                        items(items = uiState.appCaches, key = { it.info.packageName }) { item ->
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { viewModel.togglePackageSelection(item.info.packageName) },
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, semantics.hairline),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Checkbox(
-                                        checked = item.isSelected,
-                                        onCheckedChange = { viewModel.togglePackageSelection(item.info.packageName) },
-                                    )
-                                    AppIconImage(
-                                        packageName = item.info.packageName,
-                                        contentDescription = item.info.appLabel,
-                                        size = 36.dp,
-                                    )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = item.info.appLabel,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            text = stringResource(
-                                                R.string.cache_row_subtitle,
-                                                formatBytes(context, item.info.cacheBytes),
-                                                formatBytes(context, item.info.appBytes + item.info.dataBytes),
-                                            ),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { openAppInfoSettings(context, item.info.packageName) },
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                                            contentDescription = stringResource(R.string.action_app_info),
-                                        )
-                                    }
-                                }
-                            }
+                        itemsIndexed(
+                            items = uiState.appCaches,
+                            key = { index, item -> "${index}_${item.packageName}" },
+                        ) { _, app ->
+                            AppCacheRowCard(
+                                app = app,
+                                onOpenAppInfo = { openAppInfoSettings(context, app.packageName) },
+                            )
                         }
                     }
                 }
             }
         }
 
-        if (uiState.hasUsageAccess && uiState.appCaches.isNotEmpty()) {
-            val isInstantAvailable = uiState.localAdbStatus is LocalAdbStatus.PairedReady ||
-                uiState.shizukuStatus is ShizukuStatus.Ready ||
-                uiState.supportsSystemCachePrompt
-            if (isInstantAvailable) {
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, semantics.hairline),
+        if (showBottomBar) {
+            Surface(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, semantics.hairline),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Text(
+                        text = stringResource(
+                            R.string.cache_total_summary,
+                            uiState.appCaches.size,
+                            formatBytes(context, uiState.totalCacheBytes),
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Button(
+                        onClick = triggerQuickClear,
+                        shape = RoundedCornerShape(10.dp),
                     ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CleaningServices,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(
-                                R.string.junk_selected_summary,
-                                uiState.selectedCount,
-                                formatBytes(context, uiState.selectedCacheBytes),
+                                if (uiState.hasStorageAccess) R.string.cache_system_prompt_button
+                                else R.string.cache_system_grant_and_free,
                             ),
-                            style = MaterialTheme.typography.titleSmall,
                         )
-                        Button(
-                            onClick = {
-                                when {
-                                    uiState.localAdbStatus is LocalAdbStatus.PairedReady -> viewModel.clearAllViaLocalAdb()
-                                    uiState.shizukuStatus is ShizukuStatus.Ready -> viewModel.clearAllViaShizuku()
-                                    uiState.supportsSystemCachePrompt -> launchSystemCachePrompt()
-                                }
-                            },
-                            enabled = !uiState.isLocalAdbCleaning && !uiState.isShizukuCleaning,
-                            shape = RoundedCornerShape(10.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (uiState.localAdbStatus is LocalAdbStatus.PairedReady || uiState.shizukuStatus is ShizukuStatus.Ready) {
-                                    Icons.Outlined.Bolt
-                                } else {
-                                    Icons.Outlined.CleaningServices
-                                },
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = when {
-                                    uiState.localAdbStatus is LocalAdbStatus.PairedReady ->
-                                        stringResource(R.string.adb_instant_clear_cta)
-                                    uiState.shizukuStatus is ShizukuStatus.Ready ->
-                                        stringResource(R.string.shizuku_instant_clear_cta)
-                                    else ->
-                                        stringResource(R.string.cache_system_prompt_button)
-                                },
-                            )
-                        }
                     }
                 }
             }
@@ -597,27 +299,38 @@ fun AppCacheScreen(
 }
 
 @Composable
-private fun LocalAdbPowerCard(
-    status: LocalAdbStatus,
+private fun QuickClearHeroCard(
+    supportsSystemCachePrompt: Boolean,
+    hasStorageAccess: Boolean,
     totalCacheBytes: Long,
-    isCleaning: Boolean,
-    onInstantClear: () -> Unit,
-    onPairViaNotification: () -> Unit,
-    onOpenManualPair: () -> Unit,
-    onUnpair: () -> Unit,
+    onFreeCaches: () -> Unit,
 ) {
     val context = LocalContext.current
     val semantics = LocalCyphoraColors.current
-    val isReady = status is LocalAdbStatus.PairedReady
+    val isReady = supportsSystemCachePrompt && hasStorageAccess
+
+    val badgeLabel = when {
+        !supportsSystemCachePrompt -> stringResource(R.string.cache_status_unsupported)
+        hasStorageAccess -> stringResource(R.string.cache_status_ready)
+        else -> stringResource(R.string.cache_status_storage_needed)
+    }
+
+    val badgeContainerColor = when {
+        isReady -> semantics.healthy.copy(alpha = 0.16f)
+        supportsSystemCachePrompt -> semantics.attention.copy(alpha = 0.16f)
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val badgeTextColor = when {
+        isReady -> semantics.healthy
+        supportsSystemCachePrompt -> semantics.attention
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            if (isReady) semantics.healthy.copy(alpha = 0.55f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-        ),
+        border = BorderStroke(1.dp, semantics.hairline),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -629,113 +342,59 @@ private fun LocalAdbPowerCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.WifiTethering,
+                        imageVector = Icons.Outlined.CleaningServices,
                         contentDescription = null,
-                        tint = if (isReady) semantics.healthy else MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = stringResource(R.string.adb_mode_title),
-                        style = MaterialTheme.typography.titleMedium,
+                        text = stringResource(R.string.cache_system_prompt_title),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     )
                 }
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = if (isReady) semantics.healthy.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(8.dp),
+                    color = badgeContainerColor,
                 ) {
                     Text(
-                        text = when (status) {
-                            is LocalAdbStatus.PairedReady -> stringResource(R.string.adb_status_ready)
-                            is LocalAdbStatus.PairingListening -> stringResource(R.string.adb_status_listening)
-                            LocalAdbStatus.NeedsPairing -> stringResource(R.string.adb_status_needs_pair)
-                            LocalAdbStatus.UnsupportedApi -> stringResource(R.string.adb_status_unsupported)
-                        },
+                        text = badgeLabel,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isReady) semantics.healthy else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        color = badgeTextColor,
                     )
                 }
             }
 
             Text(
-                text = when (status) {
-                    LocalAdbStatus.PairedReady -> stringResource(R.string.adb_ready_desc)
-                    is LocalAdbStatus.PairingListening -> {
-                        if (status.discoveredPort != null) {
-                            stringResource(R.string.adb_listening_found_desc, status.discoveredPort)
-                        } else {
-                            stringResource(R.string.adb_listening_waiting_desc)
-                        }
-                    }
-                    LocalAdbStatus.NeedsPairing -> stringResource(R.string.adb_needs_pair_desc)
-                    LocalAdbStatus.UnsupportedApi -> stringResource(R.string.adb_unsupported_desc)
-                },
+                text = stringResource(
+                    if (supportsSystemCachePrompt) R.string.cache_system_prompt_desc
+                    else R.string.cache_system_prompt_unsupported_desc,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            if (isCleaning) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), strokeCap = StrokeCap.Round)
-            } else {
-                when (status) {
-                    LocalAdbStatus.PairedReady -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Button(
-                                onClick = onInstantClear,
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Icon(Icons.Outlined.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (totalCacheBytes > 0L) {
-                                        stringResource(R.string.adb_clear_amount, formatBytes(context, totalCacheBytes))
-                                    } else {
-                                        stringResource(R.string.adb_instant_clear_cta)
-                                    },
-                                )
-                            }
-                            TextButton(onClick = onUnpair) {
-                                Text(text = stringResource(R.string.adb_unpair_button))
-                            }
-                        }
+            if (supportsSystemCachePrompt) {
+                Button(
+                    onClick = onFreeCaches,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CleaningServices,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    val buttonLabel = when {
+                        !hasStorageAccess -> stringResource(R.string.cache_system_grant_and_free)
+                        totalCacheBytes > 0L -> "${stringResource(R.string.cache_system_prompt_button)} (${formatBytes(context, totalCacheBytes)})"
+                        else -> stringResource(R.string.cache_system_prompt_button)
                     }
-
-                    LocalAdbStatus.NeedsPairing,
-                    is LocalAdbStatus.PairingListening -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Button(
-                                onClick = onPairViaNotification,
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Icon(Icons.Outlined.NotificationsActive, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = stringResource(R.string.adb_pair_notif_button), maxLines = 1)
-                            }
-                            OutlinedButton(
-                                onClick = onOpenManualPair,
-                                shape = RoundedCornerShape(10.dp),
-                            ) {
-                                Icon(Icons.Outlined.Pin, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = stringResource(R.string.adb_pair_code_button), maxLines = 1)
-                            }
-                        }
-                    }
-
-                    LocalAdbStatus.UnsupportedApi -> Unit
+                    Text(text = buttonLabel)
                 }
             }
         }
@@ -743,214 +402,144 @@ private fun LocalAdbPowerCard(
 }
 
 @Composable
-private fun ManualWirelessAdbPairingDialog(
-    status: LocalAdbStatus,
-    isBusy: Boolean,
-    errorMessage: String?,
-    onOpenDevOptions: () -> Unit,
-    onSubmit: (code: String, port: String) -> Unit,
+private fun QuickClearOutcomeBanner(
+    outcome: SystemCachePromptOutcome,
     onDismiss: () -> Unit,
 ) {
-    var codeText by remember { mutableStateOf("") }
-    var portText by remember { mutableStateOf("") }
-
-    LaunchedEffect(status) {
-        if (status is LocalAdbStatus.PairingListening && status.discoveredPort != null && portText.isBlank()) {
-            portText = status.discoveredPort.toString()
+    val context = LocalContext.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = if (!outcome.wasCanceled) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (!outcome.wasCanceled) {
+                    stringResource(
+                        R.string.cache_system_prompt_result,
+                        formatBytes(context, outcome.freedBytes),
+                    )
+                } else {
+                    stringResource(R.string.cache_system_prompt_canceled)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.action_close))
+            }
         }
     }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.adb_dialog_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.adb_dialog_instructions),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (status is LocalAdbStatus.PairingListening && status.discoveredPort != null) {
-                    Text(
-                        text = stringResource(R.string.adb_dialog_port_detected, status.discoveredPort),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = LocalCyphoraColors.current.healthy,
-                    )
-                }
-                OutlinedTextField(
-                    value = codeText,
-                    onValueChange = { next ->
-                        if (next.length <= 6 && next.all(Char::isDigit)) {
-                            codeText = next
-                        }
-                    },
-                    label = { Text(text = stringResource(R.string.adb_dialog_code_label)) },
-                    placeholder = { Text("123456") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = portText,
-                    onValueChange = { next ->
-                        if (next.length <= 5 && next.all(Char::isDigit)) {
-                            portText = next
-                        }
-                    },
-                    label = { Text(text = stringResource(R.string.adb_dialog_port_label)) },
-                    placeholder = { Text(stringResource(R.string.adb_dialog_port_hint)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (!errorMessage.isNullOrBlank()) {
-                    Text(
-                        text = errorMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                HorizontalDivider(color = LocalCyphoraColors.current.hairline)
-                TextButton(onClick = onOpenDevOptions) {
-                    Text(text = stringResource(R.string.adb_dialog_open_dev_settings))
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSubmit(codeText, portText) },
-                enabled = codeText.length == 6 && !isBusy,
-            ) {
-                Text(
-                    text = if (isBusy) stringResource(R.string.adb_pairing_busy)
-                    else stringResource(R.string.action_confirm),
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.action_cancel))
-            }
-        },
-    )
 }
 
 @Composable
-private fun ShizukuStatusCard(
-    status: ShizukuStatus,
-    totalCacheBytes: Long,
-    isShizukuCleaning: Boolean,
-    onInstantClear: () -> Unit,
-    onRequestPermission: () -> Unit,
-    onOpenShizuku: () -> Unit,
+private fun UsageAccessPromptCard(
+    onGrantClick: () -> Unit,
 ) {
-    val context = LocalContext.current
     val semantics = LocalCyphoraColors.current
-    val ready = status is ShizukuStatus.Ready
-
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            if (ready) semantics.healthy.copy(alpha = 0.5f) else semantics.hairline,
-        ),
+        border = BorderStroke(1.dp, semantics.hairline),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Bolt,
-                        contentDescription = null,
-                        tint = if (ready) semantics.healthy else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.shizuku_mode_title),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = if (ready) semantics.healthy.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    Text(
-                        text = when (status) {
-                            is ShizukuStatus.Ready -> stringResource(R.string.shizuku_status_ready)
-                            ShizukuStatus.PermissionRequired -> stringResource(R.string.shizuku_status_permission)
-                            ShizukuStatus.ServiceNotRunning -> stringResource(R.string.shizuku_status_stopped)
-                            ShizukuStatus.NotInstalled -> stringResource(R.string.shizuku_status_missing)
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (ready) semantics.healthy else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
-            }
-
             Text(
-                text = when (status) {
-                    is ShizukuStatus.Ready -> stringResource(R.string.shizuku_ready_desc)
-                    ShizukuStatus.PermissionRequired -> stringResource(R.string.shizuku_permission_desc)
-                    ShizukuStatus.ServiceNotRunning -> stringResource(R.string.shizuku_stopped_desc)
-                    ShizukuStatus.NotInstalled -> stringResource(R.string.shizuku_missing_desc)
-                },
+                text = stringResource(R.string.cache_permission_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = stringResource(R.string.cache_permission_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-
-            if (isShizukuCleaning) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), strokeCap = StrokeCap.Round)
-            } else {
-                when (status) {
-                    is ShizukuStatus.Ready -> {
-                        OutlinedButton(
-                            onClick = onInstantClear,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(Icons.Outlined.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (totalCacheBytes > 0L) {
-                                    stringResource(R.string.shizuku_clear_amount, formatBytes(context, totalCacheBytes))
-                                } else {
-                                    stringResource(R.string.shizuku_instant_clear_cta)
-                                },
-                            )
-                        }
-                    }
-
-                    ShizukuStatus.PermissionRequired -> {
-                        OutlinedButton(onClick = onRequestPermission, shape = RoundedCornerShape(10.dp)) {
-                            Text(text = stringResource(R.string.shizuku_grant_button))
-                        }
-                    }
-
-                    ShizukuStatus.ServiceNotRunning,
-                    ShizukuStatus.NotInstalled -> {
-                        TextButton(onClick = onOpenShizuku) {
-                            Text(
-                                text = stringResource(
-                                    if (status == ShizukuStatus.ServiceNotRunning) R.string.shizuku_open_app
-                                    else R.string.shizuku_get_app,
-                                ),
-                            )
-                        }
-                    }
-                }
+            Button(
+                onClick = onGrantClick,
+                shape = RoundedCornerShape(10.dp),
+            ) {
+                Text(text = stringResource(R.string.action_grant_access))
             }
         }
     }
+}
+
+@Composable
+private fun AppCacheRowCard(
+    app: AppCacheInfo,
+    onOpenAppInfo: () -> Unit,
+) {
+    val context = LocalContext.current
+    val semantics = LocalCyphoraColors.current
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpenAppInfo),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, semantics.hairline),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AppIconImage(
+                packageName = app.packageName,
+                contentDescription = app.appLabel,
+                size = 36.dp,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = app.appLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.cache_row_subtitle,
+                        formatBytes(context, app.cacheBytes),
+                        formatBytes(context, app.appBytes + app.dataBytes),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = onOpenAppInfo) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                    contentDescription = stringResource(R.string.action_app_info),
+                )
+            }
+        }
+    }
+}
+
+private fun launchAllFilesSettings(
+    context: Context,
+    launcher: ActivityResultLauncher<Intent>,
+) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    val packageSpecific = Intent(
+        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+        Uri.fromParts("package", context.packageName, null),
+    )
+    val fallback = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+    val target = if (packageSpecific.resolveActivity(context.packageManager) != null) {
+        packageSpecific
+    } else {
+        fallback
+    }
+    runCatching { launcher.launch(target) }
 }

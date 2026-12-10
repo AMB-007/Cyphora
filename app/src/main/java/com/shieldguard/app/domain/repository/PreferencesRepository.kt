@@ -15,8 +15,6 @@ interface PreferencesRepository {
 
     suspend fun setUseDynamicColor(enabled: Boolean)
 
-    suspend fun setLocalAdbPaired(paired: Boolean)
-
     suspend fun updateLastScanSummary(
         timestamp: Long,
         score: Int,

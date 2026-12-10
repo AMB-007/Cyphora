@@ -133,32 +133,3 @@ sealed interface MessengerMediaScanState {
     data class Result(val items: List<MessengerMediaItem>, val totalBytes: Long) : MessengerMediaScanState
     data class Error(val message: String) : MessengerMediaScanState
 }
-
-sealed interface ShizukuStatus {
-    data object NotInstalled : ShizukuStatus
-    data object ServiceNotRunning : ShizukuStatus
-    data object PermissionRequired : ShizukuStatus
-    data class Ready(val uid: Int, val version: Int) : ShizukuStatus
-}
-
-data class ShizukuCacheCleanResult(
-    val success: Boolean,
-    val freedBytes: Long,
-    val appsRemainingWithCache: Int,
-    val message: String,
-)
-
-sealed interface LocalAdbStatus {
-    data object UnsupportedApi : LocalAdbStatus
-    data object NeedsPairing : LocalAdbStatus
-    data class PairingListening(val discoveredHost: String?, val discoveredPort: Int?) : LocalAdbStatus
-    data object PairedReady : LocalAdbStatus
-}
-
-data class AdbCacheCleanResult(
-    val success: Boolean,
-    val freedBytes: Long,
-    val appsRemainingWithCache: Int,
-    val message: String,
-    val needsRePairing: Boolean = false,
-)

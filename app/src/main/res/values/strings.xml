@@ -229,72 +229,25 @@
     <string name="msg_cat_tg_media">Telegram Media</string>
     <string name="msg_cat_tg_docs">Telegram Docs</string>
 
-    <!-- Built-In Wireless ADB & Shizuku Cache Cleaner -->
-    <string name="adb_mode_title">Built-In Wireless ADB (Standalone)</string>
-    <string name="adb_status_ready">Paired &amp; Ready</string>
-    <string name="adb_status_listening">Listening</string>
-    <string name="adb_status_needs_pair">Pair Once</string>
-    <string name="adb_status_unsupported">Android 11+ Only</string>
-    <string name="adb_ready_desc">Paired directly with your device via TLS 1.3. Keep Wireless Debugging ON in Developer Options to clear all app caches in one tap—no Shizuku app needed.</string>
-    <string name="adb_listening_found_desc" tools:ignore="PluralsCandidate">Pairing port %1$d detected. Enter your 6-digit Wireless Debugging code to finish pairing.</string>
-    <string name="adb_listening_waiting_desc">Waiting for Developer Options → Wireless Debugging → Pair device with pairing code.</string>
-    <string name="adb_needs_pair_desc">Pair once with Android Wireless Debugging (TLS 1.3) to clear all app caches instantly without installing Shizuku.</string>
-    <string name="adb_unsupported_desc">Built-in Wireless ADB pairing requires Android 11 or newer. Tap individual apps below to clear cache from App Info.</string>
-    <string name="adb_instant_clear_cta">Instant Clear (Wireless ADB)</string>
-    <string name="adb_clear_amount">Instant Clear %1$s</string>
-    <string name="adb_unpair_button">Unpair</string>
-    <string name="adb_pair_notif_button">Pair via Shade</string>
-    <string name="adb_pair_code_button">Enter Code</string>
-    <string name="adb_dialog_title">Pair Wireless Debugging</string>
-    <string name="adb_dialog_instructions">In Developer Options, turn ON Wireless Debugging and tap “Pair device with pairing code”. Leave that screen open or use Split Screen while entering the 6-digit code.</string>
-    <string name="adb_dialog_port_detected">Detected local pairing port: %1$d</string>
-    <string name="adb_dialog_code_label">6-digit pairing code</string>
-    <string name="adb_dialog_port_label">Pairing port</string>
-    <string name="adb_dialog_port_hint">Auto-detected when open</string>
-    <string name="adb_dialog_open_dev_settings">Open Developer Options</string>
-    <string name="adb_pairing_busy">Pairing…</string>
-    <string name="adb_result_success_title">Instant Cache Clean Complete</string>
-    <string name="adb_result_failed_title">Wireless ADB Clean Failed</string>
-    <string name="adb_notif_input_hint">6-digit code</string>
-    <string name="adb_notif_enter_code_action">Enter pairing code</string>
-    <string name="adb_notif_enter_code_waiting_action">Reply with 6-digit code</string>
-    <string name="adb_notif_found_title" tools:ignore="PluralsCandidate">Pairing Port %1$d Ready</string>
-    <string name="adb_notif_found_body">Tap Reply below and enter the 6-digit Wireless Debugging pairing code.</string>
-    <string name="adb_notif_searching_title">Cyphora Wireless ADB Setup</string>
-    <string name="adb_notif_searching_body">Open Wireless Debugging → Pair device with pairing code, then reply here with the 6-digit code.</string>
-    <string name="adb_notif_pair_success_title">Wireless ADB Paired</string>
-    <string name="adb_notif_pair_success_body">Return to Cyphora → Storage → Caches to clear app caches in one tap.</string>
-    <string name="adb_notif_pair_failed_title">Wireless ADB Pairing Failed</string>
-    <string name="adb_notif_pair_failed_body">Verify Wireless Debugging is on and re-enter the 6-digit pairing code.</string>
-
-    <string name="shizuku_mode_title">Shizuku / Sui Mode (Optional)</string>
-    <string name="shizuku_status_ready">Ready</string>
-    <string name="shizuku_status_permission">Permission Needed</string>
-    <string name="shizuku_status_stopped">Service Stopped</string>
-    <string name="shizuku_status_missing">Not Installed</string>
-    <string name="shizuku_ready_desc">Clears all reclaimable app caches in one instant IPC call without opening Settings screens.</string>
-    <string name="shizuku_permission_desc">Shizuku is running. Allow Cyphora to access Shizuku for instant cache trimming.</string>
-    <string name="shizuku_stopped_desc">Start the Shizuku service in the Shizuku app (Wireless Debugging or ADB) to enable instant clearing.</string>
-    <string name="shizuku_missing_desc">Optional: if Shizuku or rooted Sui is installed, Cyphora can also trim caches through Shizuku IPC.</string>
-    <string name="shizuku_instant_clear_cta">Instant Clear (Shizuku)</string>
-    <string name="shizuku_clear_amount">Instant Clear %1$s</string>
-    <string name="shizuku_grant_button">Allow Shizuku</string>
-    <string name="shizuku_open_app">Open Shizuku</string>
-    <string name="shizuku_get_app">Install Shizuku</string>
-    <string name="shizuku_result_success_title">Instant Cache Clean Complete</string>
-    <string name="shizuku_result_failed_title">Shizuku Clean Failed</string>
-    <string name="shizuku_result_freed" tools:ignore="PluralsCandidate">Freed %1$s across app caches (%2$d apps retain small active caches).</string>
-
+    <!-- App Cache Quick Clear -->
     <string name="cache_system_prompt_title">Android Quick Clear</string>
-    <string name="cache_system_prompt_desc">Opens Android\'s native one-tap cache cleanup confirmation without Developer Options.</string>
+    <string name="cache_system_prompt_desc">Opens Android\'s native one-tap cache cleanup dialog without Developer Options, root, or accessibility permissions. Android trims eligible caches globally; tap any app below for manual per-app settings.</string>
+    <string name="cache_system_prompt_unsupported_desc">Global Quick Clear requires Android 11 or newer. Tap any app below to clear its cache in System App Info.</string>
     <string name="cache_system_prompt_button">Free Caches</string>
+    <string name="cache_system_grant_and_free">Grant Storage &amp; Free Caches</string>
+    <string name="cache_status_ready">Storage Ready</string>
+    <string name="cache_status_storage_needed">All Files Access Needed</string>
+    <string name="cache_status_unsupported">Android 11+ Only</string>
     <string name="cache_system_prompt_result">Android system prompt completed (reclaimed %1$s).</string>
+    <string name="cache_system_prompt_canceled">System cache prompt dismissed (or active apps kept their cache).</string>
+    <string name="cache_all_files_rationale_title">All Files Access Needed</string>
+    <string name="cache_all_files_rationale_body">Android 11+ requires All Files Access (MANAGE_EXTERNAL_STORAGE) to open the native system cache-clearing dialog (ACTION_CLEAR_APP_CACHE).\n\nNothing is ever uploaded or sent off-device.</string>
     <string name="cache_permission_title">Usage Access Needed</string>
     <string name="cache_permission_body">Grant Usage Access so Cyphora can read per-app cache totals via StorageStatsManager.</string>
     <string name="cache_rationale_title">Usage Access Disclosure</string>
     <string name="cache_rationale_body">Cyphora uses PACKAGE_USAGE_STATS strictly locally to query app size and cache metrics from StorageStatsManager.\n\nZero telemetry is logged or sent off device.</string>
     <string name="cache_total_header">Total App Cache</string>
-    <string name="cache_selected_summary" tools:ignore="PluralsCandidate">%1$d of %2$d selected · %3$s</string>
+    <string name="cache_total_summary" tools:ignore="PluralsCandidate">%1$d apps · %2$s</string>
     <string name="cache_select_all">Select all</string>
     <string name="cache_empty">No apps with measurable cache found.</string>
     <string name="cache_row_subtitle">Cache: %1$s · App &amp; Data: %2$s</string>
@@ -354,6 +307,6 @@
     <string name="settings_about_version">Version %1$s (%2$s)</string>
     <string name="settings_about_sig_db">Active threat bundle: v%1$d (%2$s)</string>
     <string name="settings_about_seed_notice">Transparency: Cyphora ships with an ECDSA-verified seed signature list, DEX/Manifest YARA rules, and a calibrated local logistic classifier—not a live cloud antivirus feed. Standard EICAR hash and YARA test strings are included for offline verification.</string>
-    <string name="settings_about_offline_notice">Offline &amp; zero telemetry: All scanning, hashing, YARA rules, ML risk scoring, and cleanups stay strictly on-device. INTERNET is declared solely for Android\'s local kernel socket needed by built-in Wireless Debugging (localhost / local mDNS), never contacting external servers.</string>
+    <string name="settings_about_offline_notice">Offline &amp; zero telemetry: Cyphora declares zero network permissions (INTERNET is not requested). All scanning, hashing, YARA rules, ML risk scoring, and cleanups stay 100% on-device.</string>
     <string name="settings_service_failed">Unable to start Install Guard foreground service under OS background limits.</string>
 </resources>
