@@ -9,7 +9,7 @@
 [![TargetSDK](https://img.shields.io/badge/Target%20SDK-35%20(Android%2015)-0F766E?style=for-the-badge)](https://developer.android.com/tools/releases/platforms)
 [![Privacy](https://img.shields.io/badge/Data%20Privacy-Zero%20Remote%20Servers-15803D?style=for-the-badge)](#-local-only-architecture--privacy)
 [![Crypto](https://img.shields.io/badge/Threat%20Bundle-ECDSA%20P--256%20Verified-1D4ED8?style=for-the-badge)](#-multi-layered-offline-threat-engine)
-[![Tests](https://img.shields.io/badge/Unit%20Tests-39%20Passing-2563EB?style=for-the-badge)](#-verification--testing)
+[![Tests](https://img.shields.io/badge/Unit%20Tests-38%20Passing-2563EB?style=for-the-badge)](#-verification--testing)
 [![Lint](https://img.shields.io/badge/Android%20Lint-0%20Errors-16A34A?style=for-the-badge)](#-verification--testing)
 
 <p>
@@ -55,7 +55,7 @@
 
 ## 🛡️ Multi-Layered Offline Threat Engine
 
-All scanning layers execute locally in bounded IO parallelism (`Semaphore(4)`) against an offline intelligence bundle (`assets/threat_bundle.json`) verified with **`SHA256withECDSA` (secp256r1 / P-256)** and protected by monotonic anti-rollback versioning:
+All scanning layers execute locally in memory-bounded IO parallelism (`Semaphore(2)` hashing + serialized streaming YARA scanning) against an offline intelligence bundle (`assets/threat_bundle.json`) verified with **`SHA256withECDSA` (secp256r1 / P-256)** and protected by monotonic anti-rollback versioning:
 
 1. **SHA-256 Signature Matching (`HashCalculator`, `ThreatSignatureIndex`)**: Streams base and split APKs in 8 KB buffers to compute lowercase SHA-256 digests (`O(1)` lookup against curated malware signatures + EICAR verification hash).
 2. **YARA-Style APK/DEX/Manifest Engine (`YaraRuleEngine`)**: Pure-Kotlin ZIP inspector streaming `AndroidManifest.xml` (UTF-8 & UTF-16LE string pool matching), `classes*.dex`, `assets/`, `res/raw/`, and native `.so` names using `TEXT`, wildcard `HEX` (`??`), and `REGEX` patterns under `ALL` / `ANY` / `AT_LEAST` conditions.
@@ -73,10 +73,10 @@ All scanning layers execute locally in bounded IO parallelism (`Semaphore(4)`) a
 ## 🧹 Storage & Optimizer Hub
 
 - **Storage Breakdown Donut Chart (`StorageAnalyzer`, `StorageBreakdownDonutCard`)**: Combines `StorageStatsManager` (`StatFs` fallback) and per-app `UsageStats` to visualize Free, Apps & Data, App Caches, Reclaimable Junk, and Media/Other capacity.
-- **Hybrid App Cache Cleaner (`LocalAdbCacheCleaner` + `ShizukuCacheCleaner` + `CacheCleanerAccessibilityService`)**:
+- **Hybrid App Cache Cleaner (`LocalAdbCacheCleaner` + `ShizukuCacheCleaner` + System Quick Clear)**:
   - **Built-In Wireless ADB (Standalone Power Mode, Android 11+)**: Bundles TLS 1.3 + SPAKE2+ (`libadb-android:3.1.1`) + 2048-bit RSA/X.509 certificate persistence (`AdbKeyStoreManager`) + notification-shade `RemoteInput` & mDNS auto-discovery (`AdbPairingReceiver`), enabling one-tap `pm trim-caches` clearing directly inside Cyphora with zero second app needed.
   - **Optional Shizuku / Sui Mode**: Also supports `dev.rikka.shizuku:api` & `provider` `13.1.5` when already active (including rooted Sui).
-  - **Accessibility Assistant Fallback**: Zero-developer-options fallback automating `Storage & cache -> Clear cache` (never `Clear data` / `Clear storage`) plus manual App Info links.
+  - **System Cache Prompt Fallback (Zero Developer Options)**: Launches Android 11+ `StorageManager.ACTION_CLEAR_APP_CACHE` free-space confirmation directly inside Android without requesting `BIND_ACCESSIBILITY_SERVICE`, alongside per-app App Info shortcuts.
 - **Junk Cleaner (`JunkScanner`, `JunkCategorizer`)**: Obsolete APKs, `.tmp`/`.log`/`.bak` artifacts, `.thumbnails`, and bottom-up empty folders.
 - **Duplicate File Finder (`DuplicateFileScanner`)**: Three-stage pipeline (file size grouping → 16 KB head+tail partial hash → full SHA-256 verification) preserving the oldest copy cleanly.
 - **Large File Explorer (`LargeFileScanner`)**: Surfaces files `>= 25 MB` filterable by Video, APKs & Archives, Documents, and Audio.
@@ -94,7 +94,7 @@ com.shieldguard.app
 ├── domain/        # Models, repository contracts, HealthScore + Scan + Optimizer use cases
 ├── data/          # Room (Whitelist, ScanHistory), DataStore prefs, ECDSA verifier, YARA/ML/Storage scanners
 ├── di/            # Hilt modules (@IoDispatcher/@DefaultDispatcher, Room, WorkManager)
-├── worker/        # LocalAdbCacheCleaner, AdbKeyStoreManager, Shizuku, Accessibility, ProtectionService, HiltWorkers
+├── worker/        # LocalAdbCacheCleaner, AdbKeyStoreManager, Shizuku, ProtectionService, HiltWorkers
 └── ui/            # Tactile Carbon/Light Material 3 theme, HealthGauge, StorageDonutChart, Navigation & Screens
 ```
 
@@ -115,7 +115,7 @@ adb install -r Cyphora.apk
 # Build debug APK (copies output to ./Cyphora.apk)
 ./gradlew assembleDebug
 
-# Run all 39 unit tests across 13 suites
+# Run all 38 unit tests across 12 suites
 ./gradlew testDebugUnitTest
 
 # Run Android Lint checks (0 errors)
@@ -129,14 +129,14 @@ adb install -r Cyphora.apk
 
 ## 🧪 Verification & Testing
 
-- **`./gradlew testDebugUnitTest`**: **39 / 39 unit tests passed (0 failed, 0 skipped)** across 13 test suites:
+- **`./gradlew testDebugUnitTest`**: **38 / 38 unit tests passed (0 failed, 0 skipped)** across 12 test suites:
   - `LocalAdbIdentityAndCleanerTest` (3) — 2048-bit RSA + self-signed X.509 cert verification, 6-digit pairing validation, non-local IP rejection
   - `SignedThreatBundleVerifierTest` (3) — valid ECDSA P-256 bundled signature verification, payload tamper rejection, monotonic anti-rollback enforcement
-  - `YaraRuleEngineTest` (2) — hex wildcard ELF detection, UTF-16LE AXML manifest strings, `ALL` regex+text DEX/ZIP rule matching
+  - `YaraRuleEngineTest` (3) — hex wildcard ELF detection, UTF-16LE AXML manifest strings, `ALL` regex+text DEX/ZIP rule matching, and `256 KB` streaming chunk-boundary overlap verification
   - `MalwareMlClassifierTest` (2) — low false-positive rate on Play Store apps, CRITICAL scoring & attribution ordering on trojan feature vectors
-  - `AppThreatEvaluatorTest` (6) — SHA-256 signatures, Accessibility+Overlay/SMS combos, Notification Listeners, Debug certs, YARA & ML propagation, Device Admin, Hidden Icon, exclusions
+  - `AppThreatEvaluatorTest` (7) — SHA-256 signatures, Accessibility+Overlay/SMS combos, Notification Listeners, Debug certs, multi-hit YARA merging & ML propagation, Device Admin, Hidden Icon, exclusions
   - `DuplicateAndStorageScannersTest` (3) — size + quick-partial + full-SHA-256 duplicate deduplication, large file filtering, WhatsApp/Telegram category classification
-  - `CalculateHealthScoreUseCaseTest` (5), `HashCalculatorTest` (4), `SafeFileDeleterTest` (3), `CacheCleanerCoordinatorTest` (3), `AppDatabaseDaoTest` (2), `JunkCategorizerTest` (2), `ThreatSignatureMatcherTest` (1)
+  - `CalculateHealthScoreUseCaseTest` (5), `HashCalculatorTest` (4), `SafeFileDeleterTest` (3), `AppDatabaseDaoTest` (2), `JunkCategorizerTest` (2), `ThreatSignatureMatcherTest` (1)
 - **`./gradlew lintDebug`**: **0 errors**.
 - **`./gradlew assembleDebug`** & **`./gradlew assembleRelease`**: **BUILD SUCCESSFUL** with `R8` minification and `Cyphora.apk` exported to project root.
 
@@ -145,6 +145,7 @@ adb install -r Cyphora.apk
 ## ⚠️ Platform Limitations & Disclosures
 
 - **Seed Threat Bundle**: `app/src/main/assets/threat_bundle.json` provides a signed offline seed database, YARA rules, and local ML model (including standard EICAR test signatures). Users can import newer signed `.json` bundles manually from local storage; no cloud lookups are performed.
-- **Third-Party App Caches**: Unprivileged Android apps cannot directly unlink private caches of other apps. Cyphora supports **Shizuku Power-User Mode** (`pm trim-caches` via user-granted Shizuku IPC) alongside the optional `CacheCleanerAccessibilityService` assistant and System App Info links.
+- **Third-Party App Caches**: Unprivileged Android apps cannot directly unlink private caches of other apps. Cyphora supports **Built-In Wireless ADB** (`pm trim-caches`), optional **Shizuku / Sui Mode**, Android 11+ native **`StorageManager.ACTION_CLEAR_APP_CACHE`**, and per-app App Info links.
+- **Google Play Protect & Sideloading**: Cyphora does not declare any Play Protect Enhanced Fraud Protection trigger permissions (`BIND_ACCESSIBILITY_SERVICE`, `READ_SMS`, `RECEIVE_SMS`, `BIND_NOTIFICATION_LISTENER_SERVICE`). Note that sideloading a debug-signed APK (`Cyphora.apk`) from outside Google Play can still prompt standard unknown-source / unverified-developer verification on strict devices; installing via `adb install -r Cyphora.apk` or publishing a release-signed build with Google Play permitted-use declarations avoids generic sideload prompts.
 - **Device Administrators & Notification Listeners**: Android requires user confirmation in system settings (`ACTION_SECURITY_SETTINGS` / `ACTION_NOTIFICATION_LISTENER_SETTINGS`) to revoke elevated privileges held by other packages.
 - **Play Console Declarations**: `QUERY_ALL_PACKAGES` and `MANAGE_EXTERNAL_STORAGE` require Google Play permitted-use declarations for device security auditing and file management utilities.
