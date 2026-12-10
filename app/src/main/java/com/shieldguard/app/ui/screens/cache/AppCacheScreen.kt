@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.storage.StorageManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,13 +29,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Pin
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WifiTethering
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -54,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -80,7 +78,6 @@ import com.shieldguard.app.ui.components.PermissionRationaleDialog
 import com.shieldguard.app.ui.components.formatBytes
 import com.shieldguard.app.ui.components.openAppInfoSettings
 import com.shieldguard.app.ui.theme.LocalCyphoraColors
-import com.shieldguard.app.worker.CacheCleaningState
 
 @Composable
 fun AppCacheScreen(
@@ -91,8 +88,8 @@ fun AppCacheScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val semantics = LocalCyphoraColors.current
     var showUsageRationale by remember { mutableStateOf(false) }
-    var showAssistantRationale by remember { mutableStateOf(false) }
     var showManualPairingDialog by remember { mutableStateOf(false) }
+    var beforeSystemPromptBytes by remember { mutableLongStateOf(0L) }
 
     val openDeveloperSettings = remember(context) {
         {
@@ -111,6 +108,22 @@ fun AppCacheScreen(
     ) { _ ->
         viewModel.startLocalAdbPairingSession(withNotification = true)
         openDeveloperSettings()
+    }
+
+    val systemClearCacheLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) {
+        viewModel.onSystemCachePromptCompleted(beforeSystemPromptBytes)
+    }
+
+    val launchSystemCachePrompt = remember(systemClearCacheLauncher, uiState.totalCacheBytes) {
+        {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                beforeSystemPromptBytes = uiState.totalCacheBytes
+                val intent = Intent(StorageManager.ACTION_CLEAR_APP_CACHE)
+                runCatching { systemClearCacheLauncher.launch(intent) }
+            }
+        }
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -139,19 +152,6 @@ fun AppCacheScreen(
                 runCatching { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
             },
             onDismiss = { showUsageRationale = false },
-        )
-    }
-
-    if (showAssistantRationale) {
-        PermissionRationaleDialog(
-            title = stringResource(R.string.cache_assistant_rationale_title),
-            body = stringResource(R.string.cache_assistant_rationale_body),
-            confirmText = stringResource(R.string.action_open_settings),
-            onConfirm = {
-                showAssistantRationale = false
-                runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-            },
-            onDismiss = { showAssistantRationale = false },
         )
     }
 
@@ -257,7 +257,71 @@ fun AppCacheScreen(
                 }
             }
 
-            // 2. Shizuku / Sui Optional Secondary Power Mode
+            // 2. Android 11+ Native OS Cache Clean Prompt (Zero Accessibility & Zero Dev Options)
+            if (uiState.supportsSystemCachePrompt) {
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, semantics.hairline),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = stringResource(R.string.cache_system_prompt_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    text = stringResource(R.string.cache_system_prompt_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { launchSystemCachePrompt() },
+                                shape = RoundedCornerShape(10.dp),
+                            ) {
+                                Text(text = stringResource(R.string.cache_system_prompt_button))
+                            }
+                        }
+                    }
+                }
+            }
+
+            uiState.systemPromptFreedBytes?.let { freedBytes ->
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.cache_system_prompt_result,
+                                    formatBytes(context, freedBytes),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = viewModel::dismissSystemPromptBanner) {
+                                Text(text = stringResource(R.string.action_close))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Shizuku / Sui Optional Mode
             item {
                 ShizukuStatusCard(
                     status = uiState.shizukuStatus,
@@ -359,142 +423,6 @@ fun AppCacheScreen(
                     }
                 }
             } else {
-                // 3. Accessibility Fallback Assistant
-                item {
-                    when (val activeState = uiState.cleaningState) {
-                        is CacheCleaningState.Running -> {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.cache_running_title),
-                                            style = MaterialTheme.typography.titleSmall,
-                                        )
-                                        OutlinedButton(onClick = viewModel::stopOneClickClean) {
-                                            Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(text = stringResource(R.string.dashboard_stop_scan))
-                                        }
-                                    }
-                                    LinearProgressIndicator(
-                                        progress = {
-                                            if (activeState.totalCount > 0) {
-                                                activeState.currentIndex.toFloat() / activeState.totalCount.toFloat()
-                                            } else {
-                                                0f
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(6.dp),
-                                        strokeCap = StrokeCap.Round,
-                                    )
-                                    Text(
-                                        text = stringResource(
-                                            R.string.cache_running_progress,
-                                            activeState.currentIndex,
-                                            activeState.totalCount,
-                                            activeState.currentAppLabel,
-                                        ),
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                }
-                            }
-                        }
-
-                        is CacheCleaningState.Completed -> {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(14.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = stringResource(
-                                                if (activeState.wasCancelled) R.string.cache_completed_cancelled
-                                                else R.string.cache_completed_title,
-                                            ),
-                                            style = MaterialTheme.typography.titleSmall,
-                                        )
-                                        Text(
-                                            text = stringResource(
-                                                R.string.cache_completed_body,
-                                                formatBytes(context, activeState.freedBytes),
-                                                activeState.clearedCount,
-                                                activeState.skippedCount,
-                                            ),
-                                            style = MaterialTheme.typography.bodySmall,
-                                        )
-                                    }
-                                    TextButton(onClick = viewModel::dismissCompletedBanner) {
-                                        Text(text = stringResource(R.string.action_close))
-                                    }
-                                }
-                            }
-                        }
-
-                        CacheCleaningState.Idle -> {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, semantics.hairline),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(14.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = stringResource(R.string.cache_assistant_header),
-                                            style = MaterialTheme.typography.titleSmall,
-                                        )
-                                        Text(
-                                            text = stringResource(
-                                                if (uiState.isAssistantEnabled) R.string.cache_assistant_ready
-                                                else R.string.cache_assistant_setup_hint,
-                                            ),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    if (!uiState.isAssistantEnabled) {
-                                        TextButton(onClick = { showAssistantRationale = true }) {
-                                            Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(text = stringResource(R.string.action_open_settings))
-                                        }
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Outlined.CheckCircle,
-                                            contentDescription = null,
-                                            tint = semantics.healthy,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
                 if (uiState.isLoading) {
                     item {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), strokeCap = StrokeCap.Round)
@@ -604,60 +532,63 @@ fun AppCacheScreen(
             }
         }
 
-        if (uiState.hasUsageAccess &&
-            uiState.appCaches.isNotEmpty() &&
-            uiState.cleaningState !is CacheCleaningState.Running
-        ) {
-            Surface(
-                modifier = Modifier.align(Alignment.BottomCenter),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, semantics.hairline),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+        if (uiState.hasUsageAccess && uiState.appCaches.isNotEmpty()) {
+            val isInstantAvailable = uiState.localAdbStatus is LocalAdbStatus.PairedReady ||
+                uiState.shizukuStatus is ShizukuStatus.Ready ||
+                uiState.supportsSystemCachePrompt
+            if (isInstantAvailable) {
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, semantics.hairline),
                 ) {
-                    Text(
-                        text = stringResource(
-                            R.string.junk_selected_summary,
-                            uiState.selectedCount,
-                            formatBytes(context, uiState.selectedCacheBytes),
-                        ),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Button(
-                        onClick = {
-                            when {
-                                uiState.localAdbStatus is LocalAdbStatus.PairedReady -> viewModel.clearAllViaLocalAdb()
-                                uiState.shizukuStatus is ShizukuStatus.Ready -> viewModel.clearAllViaShizuku()
-                                uiState.isAssistantEnabled -> viewModel.startOneClickClean()
-                                else -> showAssistantRationale = true
-                            }
-                        },
-                        enabled = uiState.selectedCount > 0 && !uiState.isLocalAdbCleaning && !uiState.isShizukuCleaning,
-                        shape = RoundedCornerShape(10.dp),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val isInstantMode = uiState.localAdbStatus is LocalAdbStatus.PairedReady ||
-                            uiState.shizukuStatus is ShizukuStatus.Ready
-                        Icon(
-                            imageVector = if (isInstantMode) Icons.Outlined.Bolt else Icons.Outlined.CleaningServices,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = when {
-                                uiState.localAdbStatus is LocalAdbStatus.PairedReady ->
-                                    stringResource(R.string.adb_instant_clear_cta)
-                                uiState.shizukuStatus is ShizukuStatus.Ready ->
-                                    stringResource(R.string.shizuku_instant_clear_cta)
-                                else ->
-                                    stringResource(R.string.cache_clear_all_cta, formatBytes(context, uiState.selectedCacheBytes))
-                            },
+                            text = stringResource(
+                                R.string.junk_selected_summary,
+                                uiState.selectedCount,
+                                formatBytes(context, uiState.selectedCacheBytes),
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
                         )
+                        Button(
+                            onClick = {
+                                when {
+                                    uiState.localAdbStatus is LocalAdbStatus.PairedReady -> viewModel.clearAllViaLocalAdb()
+                                    uiState.shizukuStatus is ShizukuStatus.Ready -> viewModel.clearAllViaShizuku()
+                                    uiState.supportsSystemCachePrompt -> launchSystemCachePrompt()
+                                }
+                            },
+                            enabled = !uiState.isLocalAdbCleaning && !uiState.isShizukuCleaning,
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.localAdbStatus is LocalAdbStatus.PairedReady || uiState.shizukuStatus is ShizukuStatus.Ready) {
+                                    Icons.Outlined.Bolt
+                                } else {
+                                    Icons.Outlined.CleaningServices
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = when {
+                                    uiState.localAdbStatus is LocalAdbStatus.PairedReady ->
+                                        stringResource(R.string.adb_instant_clear_cta)
+                                    uiState.shizukuStatus is ShizukuStatus.Ready ->
+                                        stringResource(R.string.shizuku_instant_clear_cta)
+                                    else ->
+                                        stringResource(R.string.cache_system_prompt_button)
+                                },
+                            )
+                        }
                     }
                 }
             }

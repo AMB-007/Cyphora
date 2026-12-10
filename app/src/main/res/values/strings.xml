@@ -86,7 +86,7 @@
     <string name="dashboard_card_apk_check">Pre-Install APK Inspector</string>
     <string name="dashboard_card_apk_check_sub">Inspect .apk files before installing</string>
     <string name="dashboard_card_cache">App Cache Cleaner</string>
-    <string name="dashboard_card_cache_sub">Instant clear via Wireless ADB, Shizuku, or Assistant</string>
+    <string name="dashboard_card_cache_sub">Wireless ADB, System Prompt, or Shizuku</string>
     <string name="dashboard_card_junk">Storage &amp; Duplicate Cleanup</string>
     <string name="dashboard_card_junk_sub_empty">Obsolete APKs, temp files, duplicates</string>
     <string name="dashboard_card_junk_sub">%1$s reclaimable</string>
@@ -239,7 +239,7 @@
     <string name="adb_listening_found_desc" tools:ignore="PluralsCandidate">Pairing port %1$d detected. Enter your 6-digit Wireless Debugging code to finish pairing.</string>
     <string name="adb_listening_waiting_desc">Waiting for Developer Options → Wireless Debugging → Pair device with pairing code.</string>
     <string name="adb_needs_pair_desc">Pair once with Android Wireless Debugging (TLS 1.3) to clear all app caches instantly without installing Shizuku.</string>
-    <string name="adb_unsupported_desc">Built-in Wireless ADB pairing requires Android 11 or newer. Use the Accessibility Assistant below.</string>
+    <string name="adb_unsupported_desc">Built-in Wireless ADB pairing requires Android 11 or newer. Tap individual apps below to clear cache from App Info.</string>
     <string name="adb_instant_clear_cta">Instant Clear (Wireless ADB)</string>
     <string name="adb_clear_amount">Instant Clear %1$s</string>
     <string name="adb_unpair_button">Unpair</string>
@@ -275,7 +275,7 @@
     <string name="shizuku_ready_desc">Clears all reclaimable app caches in one instant IPC call without opening Settings screens.</string>
     <string name="shizuku_permission_desc">Shizuku is running. Allow Cyphora to access Shizuku for instant cache trimming.</string>
     <string name="shizuku_stopped_desc">Start the Shizuku service in the Shizuku app (Wireless Debugging or ADB) to enable instant clearing.</string>
-    <string name="shizuku_missing_desc">Optional: install Shizuku for instant bulk cache clearing without Accessibility automation.</string>
+    <string name="shizuku_missing_desc">Optional: if Shizuku or rooted Sui is installed, Cyphora can also trim caches through Shizuku IPC.</string>
     <string name="shizuku_instant_clear_cta">Instant Clear (Shizuku)</string>
     <string name="shizuku_clear_amount">Instant Clear %1$s</string>
     <string name="shizuku_grant_button">Allow Shizuku</string>
@@ -285,9 +285,10 @@
     <string name="shizuku_result_failed_title">Shizuku Clean Failed</string>
     <string name="shizuku_result_freed" tools:ignore="PluralsCandidate">Freed %1$s across app caches (%2$d apps retain small active caches).</string>
 
-    <string name="cache_assistant_header">Accessibility Fallback Assistant</string>
-    <string name="cache_assistant_ready">Enabled for automated Settings cache clearing</string>
-    <string name="cache_assistant_setup_hint">Use if Shizuku is unavailable to auto-tap Clear cache</string>
+    <string name="cache_system_prompt_title">Android Quick Clear</string>
+    <string name="cache_system_prompt_desc">Opens Android\'s native one-tap cache cleanup confirmation without Developer Options.</string>
+    <string name="cache_system_prompt_button">Free Caches</string>
+    <string name="cache_system_prompt_result">Android system prompt completed (reclaimed %1$s).</string>
     <string name="cache_permission_title">Usage Access Needed</string>
     <string name="cache_permission_body">Grant Usage Access so Cyphora can read per-app cache totals via StorageStatsManager.</string>
     <string name="cache_rationale_title">Usage Access Disclosure</string>
@@ -295,18 +296,8 @@
     <string name="cache_total_header">Total App Cache</string>
     <string name="cache_selected_summary" tools:ignore="PluralsCandidate">%1$d of %2$d selected · %3$s</string>
     <string name="cache_select_all">Select all</string>
-    <string name="cache_clear_all_cta">Clear (%1$s)</string>
-    <string name="cache_assistant_rationale_title">Cache Assistant Disclosure</string>
-    <string name="cache_assistant_rationale_body">To clear caches automatically without Shizuku, enable Cyphora Cache Assistant in Accessibility Settings.\n\n• Runs only when you tap Clear.\n• Only taps \"Storage &amp; cache\" and \"Clear cache\".\n• Never taps \"Clear data\" or \"Uninstall\".</string>
-    <string name="cache_running_title">Clearing Caches…</string>
-    <string name="cache_running_progress" tools:ignore="PluralsCandidate">App %1$d of %2$d · %3$s</string>
-    <string name="cache_completed_title">Cache Clean Complete</string>
-    <string name="cache_completed_cancelled">Cache Clean Stopped Early</string>
-    <string name="cache_completed_body" tools:ignore="PluralsCandidate">Freed %1$s across %2$d apps (%3$d skipped).</string>
     <string name="cache_empty">No apps with measurable cache found.</string>
     <string name="cache_row_subtitle">Cache: %1$s · App &amp; Data: %2$s</string>
-    <string name="accessibility_service_label">Cyphora Cache Assistant</string>
-    <string name="accessibility_service_description">Automates tapping System Settings → Storage &amp; cache → Clear cache only during user-initiated cache clearing.</string>
 
     <!-- Permission Auditor -->
     <string name="auditor_filter_all">All</string>

@@ -1,5 +1,6 @@
 package com.shieldguard.app.ui.screens.cache
 
+import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shieldguard.app.domain.model.AdbCacheCleanResult
@@ -8,8 +9,6 @@ import com.shieldguard.app.domain.model.LocalAdbStatus
 import com.shieldguard.app.domain.model.ShizukuCacheCleanResult
 import com.shieldguard.app.domain.model.ShizukuStatus
 import com.shieldguard.app.domain.repository.JunkRepository
-import com.shieldguard.app.worker.CacheCleanerCoordinator
-import com.shieldguard.app.worker.CacheCleaningState
 import com.shieldguard.app.worker.LocalAdbCacheCleaner
 import com.shieldguard.app.worker.ShizukuCacheCleaner
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,7 +28,8 @@ data class SelectableAppCache(
 
 data class AppCacheUiState(
     val hasUsageAccess: Boolean = false,
-    val isAssistantEnabled: Boolean = false,
+    val supportsSystemCachePrompt: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
+    val systemPromptFreedBytes: Long? = null,
     val localAdbStatus: LocalAdbStatus = LocalAdbStatus.NeedsPairing,
     val isLocalAdbCleaning: Boolean = false,
     val isAdbPairingBusy: Boolean = false,
@@ -43,21 +43,19 @@ data class AppCacheUiState(
     val totalCacheBytes: Long = 0L,
     val selectedCount: Int = 0,
     val selectedCacheBytes: Long = 0L,
-    val cleaningState: CacheCleaningState = CacheCleaningState.Idle,
     val errorMessage: String? = null,
 )
 
 @HiltViewModel
 class AppCacheViewModel @Inject constructor(
     private val junkRepository: JunkRepository,
-    private val cacheCleanerCoordinator: CacheCleanerCoordinator,
     private val shizukuCacheCleaner: ShizukuCacheCleaner,
     private val localAdbCacheCleaner: LocalAdbCacheCleaner,
 ) : ViewModel() {
 
     private data class InternalState(
         val hasUsageAccess: Boolean = false,
-        val isAssistantEnabled: Boolean = false,
+        val systemPromptFreedBytes: Long? = null,
         val isLocalAdbCleaning: Boolean = false,
         val isAdbPairingBusy: Boolean = false,
         val adbPairingError: String? = null,
@@ -73,16 +71,14 @@ class AppCacheViewModel @Inject constructor(
     private val internalState = MutableStateFlow(
         InternalState(
             hasUsageAccess = junkRepository.hasUsageAccess(),
-            isAssistantEnabled = cacheCleanerCoordinator.isAccessibilityAssistantEnabled(),
         ),
     )
 
     val uiState: StateFlow<AppCacheUiState> = combine(
         internalState,
-        cacheCleanerCoordinator.state,
         shizukuCacheCleaner.status,
         localAdbCacheCleaner.status,
-    ) { state, cleanState, shizukuStatus, adbStatus ->
+    ) { state, shizukuStatus, adbStatus ->
         val selectable = state.rawCaches.map { info ->
             SelectableAppCache(
                 info = info,
@@ -92,7 +88,8 @@ class AppCacheViewModel @Inject constructor(
         val selected = selectable.filter { it.isSelected }
         AppCacheUiState(
             hasUsageAccess = state.hasUsageAccess,
-            isAssistantEnabled = state.isAssistantEnabled,
+            supportsSystemCachePrompt = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
+            systemPromptFreedBytes = state.systemPromptFreedBytes,
             localAdbStatus = adbStatus,
             isLocalAdbCleaning = state.isLocalAdbCleaning,
             isAdbPairingBusy = state.isAdbPairingBusy,
@@ -106,7 +103,6 @@ class AppCacheViewModel @Inject constructor(
             totalCacheBytes = state.rawCaches.sumOf { it.cacheBytes },
             selectedCount = selected.size,
             selectedCacheBytes = selected.sumOf { it.info.cacheBytes },
-            cleaningState = cleanState,
             errorMessage = state.errorMessage,
         )
     }.stateIn(
@@ -118,13 +114,6 @@ class AppCacheViewModel @Inject constructor(
     init {
         shizukuCacheCleaner.ensureInitialized()
         refresh()
-        viewModelScope.launch {
-            cacheCleanerCoordinator.state.collect { cleanState ->
-                if (cleanState is CacheCleaningState.Completed) {
-                    refresh()
-                }
-            }
-        }
     }
 
     fun refresh() {
@@ -133,11 +122,9 @@ class AppCacheViewModel @Inject constructor(
             localAdbCacheCleaner.refreshStatus()
         }
         val usageGranted = junkRepository.hasUsageAccess()
-        val assistantEnabled = cacheCleanerCoordinator.isAccessibilityAssistantEnabled()
         internalState.update {
             it.copy(
                 hasUsageAccess = usageGranted,
-                isAssistantEnabled = assistantEnabled,
                 errorMessage = null,
             )
         }
@@ -166,6 +153,30 @@ class AppCacheViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun onSystemCachePromptCompleted(beforeTotalBytes: Long) {
+        if (!junkRepository.hasUsageAccess()) {
+            refresh()
+            return
+        }
+        viewModelScope.launch {
+            val updated = runCatching { junkRepository.queryAppCaches() }.getOrNull()
+            if (updated != null) {
+                val afterTotal = updated.sumOf { it.cacheBytes }
+                val freed = (beforeTotalBytes - afterTotal).coerceAtLeast(0L)
+                internalState.update {
+                    it.copy(
+                        rawCaches = updated,
+                        systemPromptFreedBytes = freed,
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissSystemPromptBanner() {
+        internalState.update { it.copy(systemPromptFreedBytes = null) }
     }
 
     fun startLocalAdbPairingSession(withNotification: Boolean) {
@@ -282,21 +293,5 @@ class AppCacheViewModel @Inject constructor(
             }
             state.copy(deselectedPackages = nextDeselected)
         }
-    }
-
-    fun startOneClickClean() {
-        val selected = uiState.value.appCaches
-            .filter { it.isSelected }
-            .map { it.info }
-        if (selected.isEmpty()) return
-        cacheCleanerCoordinator.startBulkClean(selected)
-    }
-
-    fun stopOneClickClean() {
-        cacheCleanerCoordinator.stopBulkClean()
-    }
-
-    fun dismissCompletedBanner() {
-        cacheCleanerCoordinator.dismissCompleted()
     }
 }
