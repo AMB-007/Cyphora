@@ -12,7 +12,6 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import com.shieldguard.app.MainActivity
 import com.shieldguard.app.R
@@ -184,112 +183,6 @@ class NotificationHelper @Inject constructor(
         NotificationManagerCompat.from(context).cancel(notificationId)
     }
 
-    fun postWirelessAdbPairingNotification(
-        discoveredHost: String?,
-        discoveredPort: Int?,
-    ) {
-        if (!canPostNotifications()) return
-        ensureChannelsCreated()
-
-        val remoteInput = RemoteInput.Builder(AdbPairingReceiver.EXTRA_PAIRING_CODE)
-            .setLabel(context.getString(R.string.adb_notif_input_hint))
-            .build()
-
-        val replyIntent = Intent(context, AdbPairingReceiver::class.java).apply {
-            action = AdbPairingReceiver.ACTION_SUBMIT_PAIRING_CODE
-            if (!discoveredHost.isNullOrBlank()) {
-                putExtra(AdbPairingReceiver.EXTRA_HOST, discoveredHost)
-            }
-            if (discoveredPort != null && discoveredPort > 0) {
-                putExtra(AdbPairingReceiver.EXTRA_PORT, discoveredPort)
-            }
-        }
-        val replyFlags = PendingIntent.FLAG_UPDATE_CURRENT or
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-        val replyPendingIntent = PendingIntent.getBroadcast(
-            context,
-            ADB_PAIRING_NOTIFICATION_ID,
-            replyIntent,
-            replyFlags,
-        )
-
-        val actionText = if (discoveredPort != null && discoveredPort > 0) {
-            context.getString(R.string.adb_notif_enter_code_action)
-        } else {
-            context.getString(R.string.adb_notif_enter_code_waiting_action)
-        }
-
-        val replyAction = NotificationCompat.Action.Builder(
-            R.drawable.ic_shield_notification,
-            actionText,
-            replyPendingIntent,
-        )
-            .addRemoteInput(remoteInput)
-            .setAllowGeneratedReplies(false)
-            .build()
-
-        val title = if (discoveredPort != null && discoveredPort > 0) {
-            context.getString(R.string.adb_notif_found_title, discoveredPort)
-        } else {
-            context.getString(R.string.adb_notif_searching_title)
-        }
-        val body = if (discoveredPort != null && discoveredPort > 0) {
-            context.getString(R.string.adb_notif_found_body)
-        } else {
-            context.getString(R.string.adb_notif_searching_body)
-        }
-
-        val notification = NotificationCompat.Builder(context, CHANNEL_SCAN_ALERTS)
-            .setSmallIcon(R.drawable.ic_shield_notification)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .addAction(replyAction)
-            .build()
-
-        notifySafely(ADB_PAIRING_NOTIFICATION_ID, notification)
-    }
-
-    fun postWirelessAdbPairingResultNotification(
-        success: Boolean,
-        message: String,
-    ) {
-        if (!canPostNotifications()) return
-        ensureChannelsCreated()
-
-        val openAppIntent = PendingIntent.getActivity(
-            context,
-            ADB_PAIRING_NOTIFICATION_ID + 1,
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-
-        val title = if (success) {
-            context.getString(R.string.adb_notif_pair_success_title)
-        } else {
-            context.getString(R.string.adb_notif_pair_failed_title)
-        }
-        val notification = NotificationCompat.Builder(context, CHANNEL_SCAN_ALERTS)
-            .setSmallIcon(R.drawable.ic_shield_notification)
-            .setContentTitle(title)
-            .setContentText(message)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setContentIntent(openAppIntent)
-            .build()
-
-        notifySafely(ADB_PAIRING_NOTIFICATION_ID, notification)
-    }
-
-    fun cancelWirelessAdbPairingNotification() {
-        cancelNotification(ADB_PAIRING_NOTIFICATION_ID)
-    }
-
     fun canPostNotifications(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
@@ -314,7 +207,6 @@ class NotificationHelper @Inject constructor(
         const val CHANNEL_SCAN_ALERTS = "cyphora_scan_alerts"
         const val PROTECTION_SERVICE_NOTIFICATION_ID = 1001
         const val SCHEDULED_SCAN_NOTIFICATION_ID = 1002
-        const val ADB_PAIRING_NOTIFICATION_ID = 1003
         const val THREAT_NOTIFICATION_BASE_ID = 2000
     }
 }
