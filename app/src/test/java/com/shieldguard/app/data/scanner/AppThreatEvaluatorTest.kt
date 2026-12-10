@@ -262,4 +262,43 @@ class AppThreatEvaluatorTest {
         assertEquals(Severity.HIGH, byType[ThreatType.YARA_MATCH]?.severity)
         assertEquals(89, byType[ThreatType.ML_HEURISTIC]?.mlRiskPercent)
     }
+
+    @Test
+    fun `merges multiple YARA hits for a single app into one unique YARA_MATCH finding`() {
+        val pkg = basePackage(packageName = "com.example.multiyara")
+
+        val findings = evaluator.evaluate(
+            pkg = pkg,
+            apkHashes = emptyList(),
+            signatureIndex = testDb,
+            selfPackageName = "com.shieldguard.app",
+            whitelistedPackages = emptySet(),
+            extra = ExtraSecuritySignals(
+                yaraHits = listOf(
+                    com.shieldguard.app.domain.model.YaraRuleHit(
+                        ruleId = "Y-1",
+                        ruleName = "Dynamic Dex Dropper",
+                        family = "Dropper",
+                        severity = Severity.MEDIUM,
+                        description = "Loads secondary dex",
+                        matchedEvidence = listOf("p1"),
+                    ),
+                    com.shieldguard.app.domain.model.YaraRuleHit(
+                        ruleId = "Y-2",
+                        ruleName = "OTP Exfil Bot",
+                        family = "SmsSpy",
+                        severity = Severity.CRITICAL,
+                        description = "Targets Telegram bot endpoint",
+                        matchedEvidence = listOf("p2"),
+                    ),
+                ),
+            ),
+        )
+
+        val yaraFindings = findings.filter { it.type == ThreatType.YARA_MATCH }
+        assertEquals(1, yaraFindings.size)
+        assertEquals(Severity.CRITICAL, yaraFindings.single().severity)
+        assertTrue(yaraFindings.single().reasons.any { it.contains("Dynamic Dex Dropper") })
+        assertTrue(yaraFindings.single().reasons.any { it.contains("OTP Exfil Bot") })
+    }
 }

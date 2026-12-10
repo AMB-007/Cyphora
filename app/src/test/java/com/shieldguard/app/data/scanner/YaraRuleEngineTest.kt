@@ -107,4 +107,51 @@ class YaraRuleEngineTest {
         assertEquals("R-SMS-BOT", hitOut.hits.single().ruleId)
         assertTrue(hitOut.signals.hasDynamicDexLoader)
     }
+
+    @Test
+    fun `streaming window matches pattern straddling 256 KB chunk boundary in large dex`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val engine = YaraRuleEngine(dispatcher, dispatcher)
+
+        val boundaryRule = YaraRuleSpec(
+            id = "R-BOUNDARY",
+            name = "Chunk Boundary Probe",
+            family = "TestFamily",
+            severity = Severity.HIGH,
+            description = "Ensures overlap preserves patterns across 256 KB buffer boundaries",
+            scopes = setOf(YaraTargetScope.DEX),
+            mode = YaraMatchMode.ALL,
+            patterns = listOf(
+                YaraPatternSpec("split", YaraPatternKind.TEXT, "STRADDLED_DEX_SIGNATURE_PROBE"),
+                YaraPatternSpec("hexsplit", YaraPatternKind.HEX, "DE AD BE EF CA FE BA BE"),
+            ),
+        )
+
+        val largeDexApk = tempFolder.newFile("large_boundary.apk")
+        val dexPayload = ByteArray(310 * 1024) { 0x41 }
+        val textMarker = "STRADDLED_DEX_SIGNATURE_PROBE".toByteArray(Charsets.UTF_8)
+        // Center the string directly across 256 * 1024 (262,144)
+        System.arraycopy(textMarker, 0, dexPayload, (256 * 1024) - 12, textMarker.size)
+        val hexMarker = byteArrayOf(
+            0xDE.toByte(),
+            0xAD.toByte(),
+            0xBE.toByte(),
+            0xEF.toByte(),
+            0xCA.toByte(),
+            0xFE.toByte(),
+            0xBA.toByte(),
+            0xBE.toByte(),
+        )
+        System.arraycopy(hexMarker, 0, dexPayload, (256 * 1024) + 32, hexMarker.size)
+
+        ZipOutputStream(FileOutputStream(largeDexApk)).use { zos ->
+            zos.putNextEntry(ZipEntry("classes.dex"))
+            zos.write(dexPayload)
+            zos.closeEntry()
+        }
+
+        val out = engine.scanApkFile(largeDexApk, listOf(boundaryRule))
+        assertEquals(1, out.hits.size)
+        assertEquals("R-BOUNDARY", out.hits.single().ruleId)
+    }
 }
