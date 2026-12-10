@@ -18,9 +18,6 @@ junit = "4.13.2"
 robolectric = "4.16.1"
 androidxTestCore = "1.6.1"
 androidxTestExtJunit = "1.2.1"
-shizuku = "13.1.5"
-libadb = "3.1.1"
-bcprov = "1.81"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -65,11 +62,6 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 androidx-test-core-ktx = { group = "androidx.test", name = "core-ktx", version.ref = "androidxTestCore" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
-
-shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
-shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
-libadb-android = { group = "com.github.MuntashirAkon", name = "libadb-android", version.ref = "libadb" }
-bcprov-jdk15to18 = { group = "org.bouncycastle", name = "bcprov-jdk15to18", version.ref = "bcprov" }
 
 [bundles]
 compose-ui = [

@@ -98,11 +98,6 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 
-    implementation(libs.shizuku.api)
-    implementation(libs.shizuku.provider)
-    implementation(libs.libadb.android)
-    implementation(libs.bcprov.jdk15to18)
-
     testImplementation(libs.bundles.testing.unit)
 }
 
