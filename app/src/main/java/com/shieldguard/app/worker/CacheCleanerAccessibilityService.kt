@@ -171,16 +171,40 @@ class CacheCleanerAccessibilityService : AccessibilityService() {
     private fun findSafeConfirmButtonAcrossWindows(
         roots: List<AccessibilityNodeInfo>,
     ): AccessibilityNodeInfo? {
+        val isMultiWindowOverlay = roots.size > 1
         for (windowRoot in roots) {
             if (!windowMentionsOnlyCacheConfirmation(listOf(windowRoot))) continue
+            // Avoid mistaking the base Storage screen itself for a confirm modal when Cancel isn't shown.
+            if (!isMultiWindowOverlay && !windowHasCancelOrDialogQuestion(windowRoot)) continue
+
             val confirmBtn = findMatchingNode(listOf(windowRoot)) { node ->
-                node.isEnabled &&
-                    (CacheCleanerCoordinator.isSafeCacheConfirmButton(node.text) ||
-                        CacheCleanerCoordinator.isSafeCacheConfirmButton(node.contentDescription))
+                node.isEnabled && (
+                    CacheCleanerCoordinator.isSafeCacheConfirmButton(node.text) ||
+                        CacheCleanerCoordinator.isSafeCacheConfirmButton(node.contentDescription) ||
+                        node.viewIdResourceName == "android:id/button1"
+                    )
             }
             if (confirmBtn != null) return confirmBtn
         }
         return null
+    }
+
+    private fun windowHasCancelOrDialogQuestion(windowRoot: AccessibilityNodeInfo): Boolean {
+        var looksLikeDialog = false
+        traverseNodes(listOf(windowRoot)) { node ->
+            val text = node.text?.toString()?.lowercase(Locale.ROOT).orEmpty()
+            val desc = node.contentDescription?.toString()?.lowercase(Locale.ROOT).orEmpty()
+            if (node.viewIdResourceName == "android:id/button2" ||
+                text == "cancel" ||
+                desc == "cancel" ||
+                text.contains("clear cache?") ||
+                text.contains("delete cached")
+            ) {
+                looksLikeDialog = true
+            }
+            !looksLikeDialog
+        }
+        return looksLikeDialog
     }
 
     private fun collectSettingsRoots(): List<AccessibilityNodeInfo> {
