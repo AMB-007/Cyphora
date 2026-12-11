@@ -104,7 +104,7 @@ fun AppIconImage(
 }
 
 /**
- * Minimal geometric "C" hex-keystone brand mark rendered cleanly without glow effects.
+ * Faceted Obsidian Vault "C" crest brand mark with dual-tone Emerald + Cyan shield core.
  */
 @Composable
 fun CyphoraBrandMark(
@@ -112,33 +112,40 @@ fun CyphoraBrandMark(
     size: Dp = 26.dp,
 ) {
     val shellColor = MaterialTheme.colorScheme.onSurface
-    val keystoneColor = LocalCyphoraColors.current.healthy
+    val emeraldCore = LocalCyphoraColors.current.healthy
+    val cyanCore = LocalCyphoraColors.current.info
     Canvas(modifier = modifier.size(size)) {
         val sx = this.size.width / 108f
         val sy = this.size.height / 108f
         val shell = Path().apply {
-            moveTo(82f * sx, 34f * sy)
-            lineTo(54f * sx, 18f * sy)
-            lineTo(22f * sx, 36f * sy)
-            lineTo(22f * sx, 72f * sy)
-            lineTo(54f * sx, 90f * sy)
-            lineTo(82f * sx, 74f * sy)
-            lineTo(74f * sx, 62f * sy)
-            lineTo(54f * sx, 74f * sy)
-            lineTo(35f * sx, 63f * sy)
-            lineTo(35f * sx, 45f * sy)
-            lineTo(54f * sx, 34f * sy)
-            lineTo(74f * sx, 46f * sy)
+            moveTo(73f * sx, 37f * sy)
+            lineTo(54f * sx, 26f * sy)
+            lineTo(29f * sx, 40f * sy)
+            lineTo(29f * sx, 68f * sy)
+            lineTo(54f * sx, 82f * sy)
+            lineTo(73f * sx, 71f * sy)
+            lineTo(66f * sx, 61f * sy)
+            lineTo(54f * sx, 68f * sy)
+            lineTo(40f * sx, 60f * sy)
+            lineTo(40f * sx, 48f * sy)
+            lineTo(54f * sx, 40f * sy)
+            lineTo(66f * sx, 47f * sy)
             close()
         }
-        val keystone = Path().apply {
-            moveTo(67f * sx, 42f * sy)
-            lineTo(81f * sx, 54f * sy)
-            lineTo(67f * sx, 66f * sy)
-            lineTo(53f * sx, 54f * sy)
+        val topFacet = Path().apply {
+            moveTo(51f * sx, 54f * sy)
+            lineTo(65f * sx, 41f * sy)
+            lineTo(79f * sx, 54f * sy)
+            close()
+        }
+        val bottomFacet = Path().apply {
+            moveTo(51f * sx, 54f * sy)
+            lineTo(79f * sx, 54f * sy)
+            lineTo(65f * sx, 67f * sy)
             close()
         }
         drawPath(path = shell, color = shellColor)
-        drawPath(path = keystone, color = keystoneColor)
+        drawPath(path = topFacet, color = emeraldCore)
+        drawPath(path = bottomFacet, color = cyanCore)
     }
 }

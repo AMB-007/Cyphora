@@ -55,6 +55,7 @@
 
     <!-- Overview Dashboard -->
     <string name="dashboard_title">Cyphora</string>
+    <string name="dashboard_offline_pill">Local · Offline</string>
     <string name="dashboard_score_label">Device Health</string>
     <string name="dashboard_never_scanned">Not scanned</string>
     <string name="dashboard_status_healthy">Healthy</string>
@@ -77,8 +78,9 @@
     <string name="dashboard_storage_title">Internal Storage</string>
     <string name="dashboard_storage_caches_hint">%1$s in app caches</string>
     <string name="dashboard_storage_free_hint">%1$s available</string>
-    <string name="dashboard_open_storage">Inspect Storage</string>
-    <string name="dashboard_tools_section">Tools</string>
+    <string name="dashboard_open_storage">Clean Caches</string>
+    <string name="dashboard_quick_actions">Quick Actions</string>
+    <string name="dashboard_utilities_section">Privacy &amp; Audits</string>
 
     <string name="dashboard_card_app_scan">App Malware Scan</string>
     <string name="dashboard_card_app_scan_sub_empty">SHA-256, YARA, certificates &amp; local ML</string>
@@ -86,7 +88,7 @@
     <string name="dashboard_card_apk_check">Pre-Install APK Inspector</string>
     <string name="dashboard_card_apk_check_sub">Inspect .apk files before installing</string>
     <string name="dashboard_card_cache">App Cache Cleaner</string>
-    <string name="dashboard_card_cache_sub">Wireless ADB, System Prompt, or Shizuku</string>
+    <string name="dashboard_card_cache_sub">Auto-clean cached app files</string>
     <string name="dashboard_card_junk">Storage &amp; Duplicate Cleanup</string>
     <string name="dashboard_card_junk_sub_empty">Obsolete APKs, temp files, duplicates</string>
     <string name="dashboard_card_junk_sub">%1$s reclaimable</string>
@@ -229,17 +231,26 @@
     <string name="msg_cat_tg_media">Telegram Media</string>
     <string name="msg_cat_tg_docs">Telegram Docs</string>
 
-    <!-- App Cache Quick Clear -->
-    <string name="cache_system_prompt_title">Android Quick Clear</string>
-    <string name="cache_system_prompt_desc">Opens Android\'s native one-tap cache cleanup dialog without Developer Options, root, or accessibility permissions. Android trims eligible caches globally; tap any app below for manual per-app settings.</string>
-    <string name="cache_system_prompt_unsupported_desc">Global Quick Clear requires Android 11 or newer. Tap any app below to clear its cache in System App Info.</string>
-    <string name="cache_system_prompt_button">Free Caches</string>
-    <string name="cache_system_grant_and_free">Grant Storage &amp; Free Caches</string>
-    <string name="cache_status_ready">Storage Ready</string>
-    <string name="cache_status_storage_needed">All Files Access Needed</string>
-    <string name="cache_status_unsupported">Android 11+ Only</string>
-    <string name="cache_system_prompt_result">Android system prompt completed (reclaimed %1$s).</string>
-    <string name="cache_system_prompt_canceled">System cache prompt dismissed (or active apps kept their cache).</string>
+    <!-- App Cache Cleaner & Accessibility Assistant -->
+    <string name="accessibility_service_label">Cyphora Cache Cleaner</string>
+    <string name="accessibility_service_description">Helps automate one-click Clear Cache clicks in Android Settings or MIUI Security App Info. Never reads messages or taps Clear Data or Clear Storage.</string>
+    <string name="cache_assistant_title">One-Tap Cache Assistant</string>
+    <string name="cache_assistant_status_active">Assistant Active</string>
+    <string name="cache_assistant_status_inactive">Setup Needed</string>
+    <string name="cache_assistant_active_desc">Automatically navigates App Info and MIUI/Android storage sheets to tap Clear Cache across selected apps without touching user data.</string>
+    <string name="cache_assistant_inactive_desc">Enable Cyphora Cache Cleaner in Android Accessibility Settings to clear all selected app caches cleanly in one tap.</string>
+    <string name="cache_assistant_enable_cta">Enable Auto-Clear</string>
+    <string name="cache_assistant_rationale_title">Accessibility Assistant Disclosure</string>
+    <string name="cache_assistant_rationale_body">Cyphora uses Android\'s Accessibility Service strictly when you start a cache cleanup to open App Info and tap Clear Cache (including MIUI/HyperOS Clear Cache sheets).\n\n• Never taps Clear Data or Clear All Data.\n• Never collects screen text or sends data off-device.\n• Stops cleanly when done or when you tap Stop.</string>
+    <string name="cache_assistant_open_settings">Open Accessibility</string>
+    <string name="cache_auto_clean_button">Clean Selected</string>
+    <string name="cache_auto_clean_progress" tools:ignore="PluralsCandidate">Cleaning %1$d / %2$d · %3$s…</string>
+    <string name="cache_auto_clean_done_title">Cache Cleanup Complete</string>
+    <string name="cache_auto_clean_stopped_title">Cache Cleanup Stopped</string>
+    <string name="cache_auto_clean_done_body" tools:ignore="PluralsCandidate">Cleared %1$d apps · reclaimed %2$s (%3$d skipped).</string>
+    <string name="cache_system_prompt_button">Quick Clear</string>
+    <string name="cache_system_prompt_result">Android Quick Clear completed (reclaimed %1$s).</string>
+    <string name="cache_system_prompt_canceled">Quick Clear dismissed (or active apps kept their cache).</string>
     <string name="cache_all_files_rationale_title">All Files Access Needed</string>
     <string name="cache_all_files_rationale_body">Android 11+ requires All Files Access (MANAGE_EXTERNAL_STORAGE) to open the native system cache-clearing dialog (ACTION_CLEAR_APP_CACHE).\n\nNothing is ever uploaded or sent off-device.</string>
     <string name="cache_permission_title">Usage Access Needed</string>
@@ -247,7 +258,7 @@
     <string name="cache_rationale_title">Usage Access Disclosure</string>
     <string name="cache_rationale_body">Cyphora uses PACKAGE_USAGE_STATS strictly locally to query app size and cache metrics from StorageStatsManager.\n\nZero telemetry is logged or sent off device.</string>
     <string name="cache_total_header">Total App Cache</string>
-    <string name="cache_total_summary" tools:ignore="PluralsCandidate">%1$d apps · %2$s</string>
+    <string name="cache_selected_summary" tools:ignore="PluralsCandidate">%1$d of %2$d selected · %3$s</string>
     <string name="cache_select_all">Select all</string>
     <string name="cache_empty">No apps with measurable cache found.</string>
     <string name="cache_row_subtitle">Cache: %1$s · App &amp; Data: %2$s</string>

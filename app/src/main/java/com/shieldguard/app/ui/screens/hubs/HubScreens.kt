@@ -3,6 +3,7 @@ package com.shieldguard.app.ui.screens.hubs
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -114,7 +115,7 @@ fun OptimizerHubScreen(
         stringResource(R.string.hub_optimizer_tab_messenger),
     )
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().animateContentSize()) {
         extrasState.storageBreakdown?.takeIf { it.totalBytes > 0L }?.let { breakdown ->
             Row(
                 modifier = Modifier

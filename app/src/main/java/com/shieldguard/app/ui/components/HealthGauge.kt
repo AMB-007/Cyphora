@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
@@ -95,9 +96,31 @@ fun HealthGauge(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round),
             )
 
+            // Subtle inner precision vault bezel ring
+            val innerInset = strokePx + 6.dp.toPx()
+            val innerWidth = (size.width - innerInset * 2f).coerceAtLeast(1f)
+            drawArc(
+                color = trackColor.copy(alpha = 0.55f),
+                startAngle = startAngle,
+                sweepAngle = fullSweep,
+                useCenter = false,
+                topLeft = Offset(innerInset, innerInset),
+                size = Size(innerWidth, innerWidth),
+                style = Stroke(width = 1.dp.toPx()),
+            )
+
             if (animatedFraction > 0f) {
+                val endAccent = when {
+                    score != null && score >= 80 -> semanticsColors.info
+                    else -> activeColor
+                }
+                val arcBrush = Brush.linearGradient(
+                    colors = listOf(activeColor, endAccent),
+                    start = Offset(0f, size.height),
+                    end = Offset(size.width, 0f),
+                )
                 drawArc(
-                    color = activeColor,
+                    brush = arcBrush,
                     startAngle = startAngle,
                     sweepAngle = fullSweep * animatedFraction,
                     useCenter = false,

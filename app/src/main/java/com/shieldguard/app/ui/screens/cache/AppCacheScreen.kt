@@ -28,13 +28,19 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,12 +66,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shieldguard.app.R
-import com.shieldguard.app.domain.model.AppCacheInfo
 import com.shieldguard.app.ui.components.AppIconImage
 import com.shieldguard.app.ui.components.PermissionRationaleDialog
 import com.shieldguard.app.ui.components.formatBytes
 import com.shieldguard.app.ui.components.openAppInfoSettings
 import com.shieldguard.app.ui.theme.LocalCyphoraColors
+import com.shieldguard.app.worker.CacheCleaningState
 
 @Composable
 fun AppCacheScreen(
@@ -76,10 +82,11 @@ fun AppCacheScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val semantics = LocalCyphoraColors.current
     var showUsageRationale by rememberSaveable { mutableStateOf(false) }
+    var showAccessibilityRationale by rememberSaveable { mutableStateOf(false) }
     var showAllFilesRationale by rememberSaveable { mutableStateOf(false) }
     var beforeSystemPromptBytes by remember { mutableLongStateOf(0L) }
 
-    val allFilesSettingsLauncher = rememberLauncherForActivityResult(
+    val settingsRefreshLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) {
         viewModel.refresh()
@@ -113,6 +120,13 @@ fun AppCacheScreen(
         }
     }
 
+    val onCleanSelectedClick: () -> Unit = {
+        when {
+            !uiState.isAssistantEnabled -> showAccessibilityRationale = true
+            uiState.selectedCount > 0 -> viewModel.startAutoCleanSelected()
+        }
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -136,6 +150,20 @@ fun AppCacheScreen(
         )
     }
 
+    if (showAccessibilityRationale) {
+        PermissionRationaleDialog(
+            title = stringResource(R.string.cache_assistant_rationale_title),
+            body = stringResource(R.string.cache_assistant_rationale_body),
+            confirmText = stringResource(R.string.cache_assistant_open_settings),
+            onConfirm = {
+                showAccessibilityRationale = false
+                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                runCatching { settingsRefreshLauncher.launch(intent) }
+            },
+            onDismiss = { showAccessibilityRationale = false },
+        )
+    }
+
     if (showAllFilesRationale) {
         PermissionRationaleDialog(
             title = stringResource(R.string.cache_all_files_rationale_title),
@@ -143,15 +171,14 @@ fun AppCacheScreen(
             confirmText = stringResource(R.string.action_grant_access),
             onConfirm = {
                 showAllFilesRationale = false
-                launchAllFilesSettings(context, allFilesSettingsLauncher)
+                launchAllFilesSettings(context, settingsRefreshLauncher)
             },
             onDismiss = { showAllFilesRationale = false },
         )
     }
 
-    val showBottomBar = uiState.supportsSystemCachePrompt &&
-        uiState.hasUsageAccess &&
-        uiState.appCaches.isNotEmpty()
+    val isRunning = uiState.cleaningState is CacheCleaningState.Running
+    val showBottomBar = uiState.hasUsageAccess && uiState.appCaches.isNotEmpty() && !isRunning
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -165,12 +192,27 @@ fun AppCacheScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                QuickClearHeroCard(
-                    supportsSystemCachePrompt = uiState.supportsSystemCachePrompt,
-                    hasStorageAccess = uiState.hasStorageAccess,
-                    totalCacheBytes = uiState.totalCacheBytes,
-                    onFreeCaches = triggerQuickClear,
+                AutoClearHeroCard(
+                    isAssistantEnabled = uiState.isAssistantEnabled,
+                    cleaningState = uiState.cleaningState,
+                    selectedCount = uiState.selectedCount,
+                    selectedCacheBytes = uiState.selectedCacheBytes,
+                    supportsQuickClear = uiState.supportsSystemCachePrompt,
+                    onCleanSelected = onCleanSelectedClick,
+                    onOpenAccessibility = { showAccessibilityRationale = true },
+                    onStopCleaning = viewModel::cancelAutoClean,
+                    onQuickClear = triggerQuickClear,
                 )
+            }
+
+            val completed = uiState.cleaningState as? CacheCleaningState.Completed
+            if (completed != null) {
+                item {
+                    AutoClearResultBanner(
+                        completed = completed,
+                        onDismiss = viewModel::dismissCompletedBanner,
+                    )
+                }
             }
 
             uiState.systemPromptOutcome?.let { outcome ->
@@ -213,19 +255,42 @@ fun AppCacheScreen(
                     }
                 } else {
                     item {
+                        val allSelected = uiState.appCaches.isNotEmpty() &&
+                            uiState.selectedCount == uiState.appCaches.size
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = "${stringResource(R.string.cache_total_header)}: ${formatBytes(context, uiState.totalCacheBytes)}",
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            IconButton(onClick = viewModel::refresh) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Refresh,
-                                    contentDescription = stringResource(R.string.action_rescan),
+                            Column {
+                                Text(
+                                    text = "${stringResource(R.string.cache_total_header)}: ${formatBytes(context, uiState.totalCacheBytes)}",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.cache_selected_summary,
+                                        uiState.selectedCount,
+                                        uiState.appCaches.size,
+                                        formatBytes(context, uiState.selectedCacheBytes),
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = viewModel::refresh) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Refresh,
+                                        contentDescription = stringResource(R.string.action_rescan),
+                                    )
+                                }
+                                TextButton(onClick = viewModel::toggleSelectAll) {
+                                    Text(text = stringResource(R.string.cache_select_all))
+                                }
+                                Checkbox(
+                                    checked = allSelected,
+                                    onCheckedChange = { viewModel.toggleSelectAll() },
                                 )
                             }
                         }
@@ -242,11 +307,12 @@ fun AppCacheScreen(
                     } else {
                         itemsIndexed(
                             items = uiState.appCaches,
-                            key = { index, item -> "${index}_${item.packageName}" },
-                        ) { _, app ->
-                            AppCacheRowCard(
-                                app = app,
-                                onOpenAppInfo = { openAppInfoSettings(context, app.packageName) },
+                            key = { index, item -> "${index}_${item.info.packageName}" },
+                        ) { _, item ->
+                            SelectableAppCacheRow(
+                                item = item,
+                                onToggleSelection = { viewModel.togglePackageSelection(item.info.packageName) },
+                                onOpenAppInfo = { openAppInfoSettings(context, item.info.packageName) },
                             )
                         }
                     }
@@ -269,14 +335,15 @@ fun AppCacheScreen(
                 ) {
                     Text(
                         text = stringResource(
-                            R.string.cache_total_summary,
-                            uiState.appCaches.size,
-                            formatBytes(context, uiState.totalCacheBytes),
+                            R.string.junk_selected_summary,
+                            uiState.selectedCount,
+                            formatBytes(context, uiState.selectedCacheBytes),
                         ),
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
                     )
                     Button(
-                        onClick = triggerQuickClear,
+                        onClick = onCleanSelectedClick,
+                        enabled = uiState.selectedCount > 0,
                         shape = RoundedCornerShape(10.dp),
                     ) {
                         Icon(
@@ -287,8 +354,8 @@ fun AppCacheScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(
-                                if (uiState.hasStorageAccess) R.string.cache_system_prompt_button
-                                else R.string.cache_system_grant_and_free,
+                                if (uiState.isAssistantEnabled) R.string.cache_auto_clean_button
+                                else R.string.cache_assistant_enable_cta,
                             ),
                         )
                     }
@@ -299,36 +366,24 @@ fun AppCacheScreen(
 }
 
 @Composable
-private fun QuickClearHeroCard(
-    supportsSystemCachePrompt: Boolean,
-    hasStorageAccess: Boolean,
-    totalCacheBytes: Long,
-    onFreeCaches: () -> Unit,
+private fun AutoClearHeroCard(
+    isAssistantEnabled: Boolean,
+    cleaningState: CacheCleaningState,
+    selectedCount: Int,
+    selectedCacheBytes: Long,
+    supportsQuickClear: Boolean,
+    onCleanSelected: () -> Unit,
+    onOpenAccessibility: () -> Unit,
+    onStopCleaning: () -> Unit,
+    onQuickClear: () -> Unit,
 ) {
     val context = LocalContext.current
     val semantics = LocalCyphoraColors.current
-    val isReady = supportsSystemCachePrompt && hasStorageAccess
-
-    val badgeLabel = when {
-        !supportsSystemCachePrompt -> stringResource(R.string.cache_status_unsupported)
-        hasStorageAccess -> stringResource(R.string.cache_status_ready)
-        else -> stringResource(R.string.cache_status_storage_needed)
-    }
-
-    val badgeContainerColor = when {
-        isReady -> semantics.healthy.copy(alpha = 0.16f)
-        supportsSystemCachePrompt -> semantics.attention.copy(alpha = 0.16f)
-        else -> MaterialTheme.colorScheme.surfaceVariant
-    }
-    val badgeTextColor = when {
-        isReady -> semantics.healthy
-        supportsSystemCachePrompt -> semantics.attention
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val running = cleaningState as? CacheCleaningState.Running
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, semantics.hairline),
     ) {
@@ -346,56 +401,161 @@ private fun QuickClearHeroCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.CleaningServices,
+                        imageVector = Icons.Outlined.AutoFixHigh,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = stringResource(R.string.cache_system_prompt_title),
+                        text = stringResource(R.string.cache_assistant_title),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     )
                 }
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = badgeContainerColor,
+                    color = if (isAssistantEnabled) {
+                        semantics.healthy.copy(alpha = 0.14f)
+                    } else {
+                        semantics.attention.copy(alpha = 0.14f)
+                    },
                 ) {
                     Text(
-                        text = badgeLabel,
+                        text = stringResource(
+                            if (isAssistantEnabled) R.string.cache_assistant_status_active
+                            else R.string.cache_assistant_status_inactive,
+                        ),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = badgeTextColor,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                        color = if (isAssistantEnabled) semantics.healthy else semantics.attention,
                     )
                 }
             }
 
-            Text(
-                text = stringResource(
-                    if (supportsSystemCachePrompt) R.string.cache_system_prompt_desc
-                    else R.string.cache_system_prompt_unsupported_desc,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            if (supportsSystemCachePrompt) {
-                Button(
-                    onClick = onFreeCaches,
-                    shape = RoundedCornerShape(10.dp),
+            if (running != null) {
+                val fraction = ((running.currentIndex + 1).toFloat() / running.totalCount.coerceAtLeast(1).toFloat())
+                    .coerceIn(0f, 1f)
+                Text(
+                    text = stringResource(
+                        R.string.cache_auto_clean_progress,
+                        running.currentIndex + 1,
+                        running.totalCount,
+                        running.currentAppLabel,
+                    ),
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                )
+                LinearProgressIndicator(
+                    progress = { fraction },
                     modifier = Modifier.fillMaxWidth(),
+                    strokeCap = StrokeCap.Round,
+                )
+                FilledTonalButton(
+                    onClick = onStopCleaning,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CleaningServices,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    val buttonLabel = when {
-                        !hasStorageAccess -> stringResource(R.string.cache_system_grant_and_free)
-                        totalCacheBytes > 0L -> "${stringResource(R.string.cache_system_prompt_button)} (${formatBytes(context, totalCacheBytes)})"
-                        else -> stringResource(R.string.cache_system_prompt_button)
-                    }
-                    Text(text = buttonLabel)
+                    Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = stringResource(R.string.dashboard_stop_scan))
                 }
+            } else {
+                Text(
+                    text = stringResource(
+                        if (isAssistantEnabled) R.string.cache_assistant_active_desc
+                        else R.string.cache_assistant_inactive_desc,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (isAssistantEnabled) {
+                        Button(
+                            onClick = onCleanSelected,
+                            enabled = selectedCount > 0,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Outlined.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (selectedCacheBytes > 0L) {
+                                    "${stringResource(R.string.cache_auto_clean_button)} (${formatBytes(context, selectedCacheBytes)})"
+                                } else {
+                                    stringResource(R.string.cache_auto_clean_button)
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = onOpenAccessibility,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(text = stringResource(R.string.cache_assistant_enable_cta))
+                        }
+                    }
+
+                    if (supportsQuickClear) {
+                        OutlinedButton(
+                            onClick = onQuickClear,
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            Text(text = stringResource(R.string.cache_system_prompt_button))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AutoClearResultBanner(
+    completed: CacheCleaningState.Completed,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = if (!completed.wasCancelled) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(
+                        if (completed.wasCancelled) R.string.cache_auto_clean_stopped_title
+                        else R.string.cache_auto_clean_done_title,
+                    ),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                )
+                Text(
+                    text = stringResource(
+                        R.string.cache_auto_clean_done_body,
+                        completed.clearedCount,
+                        formatBytes(context, completed.freedBytes),
+                        completed.skippedCount,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.action_close))
             }
         }
     }
@@ -411,7 +571,7 @@ private fun QuickClearOutcomeBanner(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         color = if (!outcome.wasCanceled) {
-            MaterialTheme.colorScheme.primaryContainer
+            MaterialTheme.colorScheme.secondaryContainer
         } else {
             MaterialTheme.colorScheme.surfaceVariant
         },
@@ -475,8 +635,9 @@ private fun UsageAccessPromptCard(
 }
 
 @Composable
-private fun AppCacheRowCard(
-    app: AppCacheInfo,
+private fun SelectableAppCacheRow(
+    item: SelectableAppCache,
+    onToggleSelection: () -> Unit,
     onOpenAppInfo: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -484,7 +645,7 @@ private fun AppCacheRowCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpenAppInfo),
+            .clickable(onClick = onToggleSelection),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, semantics.hairline),
@@ -494,14 +655,18 @@ private fun AppCacheRowCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Checkbox(
+                checked = item.isSelected,
+                onCheckedChange = { onToggleSelection() },
+            )
             AppIconImage(
-                packageName = app.packageName,
-                contentDescription = app.appLabel,
+                packageName = item.info.packageName,
+                contentDescription = item.info.appLabel,
                 size = 36.dp,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = app.appLabel,
+                    text = item.info.appLabel,
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -509,8 +674,8 @@ private fun AppCacheRowCard(
                 Text(
                     text = stringResource(
                         R.string.cache_row_subtitle,
-                        formatBytes(context, app.cacheBytes),
-                        formatBytes(context, app.appBytes + app.dataBytes),
+                        formatBytes(context, item.info.cacheBytes),
+                        formatBytes(context, item.info.appBytes + item.info.dataBytes),
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
