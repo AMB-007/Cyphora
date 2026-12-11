@@ -15,6 +15,7 @@ Thumbs.db
 # Keystores & secrets
 *.jks
 *.keystore
+keystore.properties
 
 # Crash & profiling dumps
 *.hprof

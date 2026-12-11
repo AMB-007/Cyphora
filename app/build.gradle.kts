@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -22,10 +23,31 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val releaseKeystoreProps = Properties()
+    val keystorePropsFile = rootProject.file("keystore.properties")
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.inputStream().use { releaseKeystoreProps.load(it) }
+    }
+
+    signingConfigs {
+        create("release") {
+            val storeFileName = releaseKeystoreProps.getProperty("storeFile")
+            if (!storeFileName.isNullOrBlank() && file(storeFileName).exists()) {
+                storeFile = file(storeFileName)
+                storePassword = releaseKeystoreProps.getProperty("storePassword")
+                keyAlias = releaseKeystoreProps.getProperty("keyAlias")
+                keyPassword = releaseKeystoreProps.getProperty("keyPassword")
+            } else {
+                initWith(signingConfigs.getByName("debug"))
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -101,8 +123,8 @@ dependencies {
     testImplementation(libs.bundles.testing.unit)
 }
 
-tasks.register("copyDebugApkToRoot") {
-    val apkInput = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
+tasks.register("copyReleaseApkToRoot") {
+    val apkInput = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
     val apkOutput = rootProject.layout.projectDirectory.file("Cyphora.apk")
     inputs.file(apkInput)
     outputs.file(apkOutput)
@@ -115,6 +137,6 @@ tasks.register("copyDebugApkToRoot") {
     }
 }
 
-tasks.matching { it.name == "assembleDebug" }.configureEach {
-    finalizedBy("copyDebugApkToRoot")
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    finalizedBy("copyReleaseApkToRoot")
 }

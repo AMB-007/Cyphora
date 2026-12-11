@@ -29,6 +29,8 @@
 -keepclassmembers class * extends androidx.hilt.work.HiltWorkerFactory { *; }
 -keep @dagger.hilt.android.HiltAndroidApp class * { *; }
 -keep @dagger.hilt.android.AndroidEntryPoint class * { *; }
+-keep @dagger.hilt.android.lifecycle.HiltViewModel class * { *; }
+-keep class * extends android.accessibilityservice.AccessibilityService { *; }
 
 # Preserve enum values used by Room/serialization/reflection
 -keepclassmembers enum * {
