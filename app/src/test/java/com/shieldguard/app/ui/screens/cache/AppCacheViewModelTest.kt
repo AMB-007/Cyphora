@@ -1,5 +1,6 @@
 package com.shieldguard.app.ui.screens.cache
 
+import androidx.test.core.app.ApplicationProvider
 import com.shieldguard.app.domain.model.AppCacheInfo
 import com.shieldguard.app.domain.model.DeleteReport
 import com.shieldguard.app.domain.model.DuplicateScanState
@@ -9,11 +10,14 @@ import com.shieldguard.app.domain.model.LargeFileScanState
 import com.shieldguard.app.domain.model.MessengerMediaScanState
 import com.shieldguard.app.domain.model.StorageBreakdown
 import com.shieldguard.app.domain.repository.JunkRepository
+import com.shieldguard.app.worker.CacheCleanerCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -25,8 +29,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class AppCacheViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
@@ -41,8 +50,16 @@ class AppCacheViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private fun buildCoordinator(repo: JunkRepository): CacheCleanerCoordinator =
+        CacheCleanerCoordinator(
+            context = ApplicationProvider.getApplicationContext(),
+            junkRepository = repo,
+            ioDispatcher = testDispatcher,
+            mainDispatcher = testDispatcher,
+        )
+
     @Test
-    fun `refresh loads app cache list and tracks usage and storage permissions`() = runTest {
+    fun `refresh loads app cache list and tracks selection counts`() = runTest(testDispatcher) {
         val fakeRepo = FakeJunkRepository(
             usageAccess = true,
             storageAccess = true,
@@ -52,18 +69,32 @@ class AppCacheViewModelTest {
             ),
         )
 
-        val vm = AppCacheViewModel(fakeRepo)
+        val vm = AppCacheViewModel(fakeRepo, buildCoordinator(fakeRepo))
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.uiState.collect {}
+        }
         advanceUntilIdle()
 
-        val state = vm.uiState.value
-        assertTrue(state.hasUsageAccess)
-        assertTrue(state.hasStorageAccess)
-        assertEquals(2, state.appCaches.size)
-        assertEquals(800L, state.totalCacheBytes)
+        val initial = vm.uiState.value
+        assertTrue(initial.hasUsageAccess)
+        assertTrue(initial.hasStorageAccess)
+        assertEquals(2, initial.selectedCount)
+        assertEquals(800L, initial.selectedCacheBytes)
+
+        vm.togglePackageSelection("com.alpha")
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.selectedCount)
+        assertEquals(300L, vm.uiState.value.selectedCacheBytes)
+
+        vm.toggleSelectAll()
+        advanceUntilIdle()
+        assertEquals(2, vm.uiState.value.selectedCount)
+        collector.cancel()
+        advanceUntilIdle()
     }
 
     @Test
-    fun `onSystemCachePromptCompleted computes freed bytes when cache shrinks`() = runTest {
+    fun `onSystemCachePromptCompleted computes freed bytes when cache shrinks`() = runTest(testDispatcher) {
         val fakeRepo = FakeJunkRepository(
             usageAccess = true,
             storageAccess = true,
@@ -72,7 +103,10 @@ class AppCacheViewModelTest {
             ),
         )
 
-        val vm = AppCacheViewModel(fakeRepo)
+        val vm = AppCacheViewModel(fakeRepo, buildCoordinator(fakeRepo))
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.uiState.collect {}
+        }
         advanceUntilIdle()
 
         fakeRepo.caches = listOf(
@@ -85,10 +119,12 @@ class AppCacheViewModelTest {
         assertFalse(outcome.wasCanceled)
         assertEquals(500_000L, outcome.freedBytes)
         assertEquals(100_000L, vm.uiState.value.totalCacheBytes)
+        collector.cancel()
+        advanceUntilIdle()
     }
 
     @Test
-    fun `canceled system prompt with zero freed sets wasCanceled and dismiss clears banner`() = runTest {
+    fun `canceled system prompt with zero freed sets wasCanceled and dismiss clears banner`() = runTest(testDispatcher) {
         val fakeRepo = FakeJunkRepository(
             usageAccess = true,
             storageAccess = true,
@@ -97,7 +133,10 @@ class AppCacheViewModelTest {
             ),
         )
 
-        val vm = AppCacheViewModel(fakeRepo)
+        val vm = AppCacheViewModel(fakeRepo, buildCoordinator(fakeRepo))
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.uiState.collect {}
+        }
         advanceUntilIdle()
 
         vm.onSystemCachePromptCompleted(beforeTotalBytes = 400_000L, wasCanceled = true)
@@ -108,7 +147,10 @@ class AppCacheViewModelTest {
         assertEquals(0L, outcome.freedBytes)
 
         vm.dismissSystemPromptBanner()
+        advanceUntilIdle()
         assertNull(vm.uiState.value.systemPromptOutcome)
+        collector.cancel()
+        advanceUntilIdle()
     }
 
     private class FakeJunkRepository(
