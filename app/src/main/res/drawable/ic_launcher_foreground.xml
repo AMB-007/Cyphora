@@ -4,10 +4,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Outer chamfered Platinum C-Vault shell (fits cleanly inside 66dp adaptive safe zone) -->
     <path
-        android:fillColor="#F2F5F8"
-        android:pathData="M74,39 L54,27 L30,40 L30,68 L54,81 L74,69 L68,60 L54,69 L40,61 L40,47 L54,39 L68,48 Z" />
+        android:fillColor="#F1F5F9"
+        android:pathData="M73,37 L54,26 L29,40 L29,68 L54,82 L73,71 L66,61 L54,68 L40,60 L40,48 L54,40 L66,47 Z" />
+    <!-- Top bevel highlight along upper left crest -->
     <path
-        android:fillColor="#1BB87E"
-        android:pathData="M63,45 L73,54 L63,63 L53,54 Z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,26 L29,40 L40,48 L54,40 L66,47 L73,37 Z" />
+    <!-- Interlocking Emerald top shield-core facet -->
+    <path
+        android:fillColor="#10D394"
+        android:pathData="M51,54 L65,41 L79,54 L65,54 Z" />
+    <!-- Interlocking Cyan bottom shield-core facet -->
+    <path
+        android:fillColor="#22D3EE"
+        android:pathData="M51,54 L65,54 L79,54 L65,67 Z" />
 </vector>
