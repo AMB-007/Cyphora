@@ -9,14 +9,14 @@
 [![TargetSDK](https://img.shields.io/badge/Target%20SDK-35%20(Android%2015)-0F766E?style=for-the-badge)](https://developer.android.com/tools/releases/platforms)
 [![Privacy](https://img.shields.io/badge/Data%20Privacy-Zero%20Remote%20Servers-15803D?style=for-the-badge)](#-local-only-architecture--privacy)
 [![Crypto](https://img.shields.io/badge/Threat%20Bundle-ECDSA%20P--256%20Verified-1D4ED8?style=for-the-badge)](#-multi-layered-offline-threat-engine)
-[![Tests](https://img.shields.io/badge/Unit%20Tests-38%20Passing-2563EB?style=for-the-badge)](#-verification--testing)
+[![Tests](https://img.shields.io/badge/Unit%20Tests-42%20Passing-2563EB?style=for-the-badge)](#-verification--testing)
 [![Lint](https://img.shields.io/badge/Android%20Lint-0%20Errors-16A34A?style=for-the-badge)](#-verification--testing)
 
 <p>
-  <strong>Cyphora</strong> (package <code>com.shieldguard.app</code>) is a local, offline-first Android security suite and storage organizer built with Kotlin and Jetpack Compose. It evaluates installed packages and standalone <code>.apk</code> archives using SHA-256 hash matching, local YARA-style DEX/Manifest inspection, certificate and permission heuristics, and an explainable on-device ML risk classifier backed by an ECDSA-signed offline intelligence bundle—plus Android 11+ Quick Clear (<code>ACTION_CLEAR_APP_CACHE</code>) and junk/duplicate/messenger cleanup with zero network permissions.
+  <strong>Cyphora</strong> (package <code>com.shieldguard.app</code>) is a local, offline-first Android security suite and storage organizer built with Kotlin and Jetpack Compose in a matte <strong>Dark Obsidian Vault</strong> design system. It evaluates installed packages and standalone <code>.apk</code> archives using SHA-256 hash matching, local YARA-style DEX/Manifest inspection, certificate and permission heuristics, and an explainable on-device ML risk classifier backed by an ECDSA-signed offline intelligence bundle—paired with a MIUI/HyperOS-resilient one-click Accessibility Cache Assistant, Android Quick Clear fallback, and junk/duplicate/messenger cleanup with zero <code>INTERNET</code> permissions.
 </p>
 
-[Download Debug APK (`Cyphora.apk`)](./Cyphora.apk) · [Multi-Layer Engine](#-multi-layered-offline-threat-engine) · [Storage Hub](#-storage--optimizer-hub) · [Architecture](#-architecture) · [Build & Verification](#-build--run)
+[Download Release APK (`Cyphora.apk`)](./Cyphora.apk) · [Multi-Layer Engine](#-multi-layered-offline-threat-engine) · [Storage Hub](#-storage--optimizer-hub) · [Architecture](#-architecture) · [Build & Verification](#-build--run)
 
 </div>
 
@@ -28,7 +28,7 @@
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM%202025.12.01-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)
-![Material 3](https://img.shields.io/badge/Material%203-Tactile%20Carbon-0E7C55?style=for-the-badge&logo=materialdesign&logoColor=white)
+![Material 3](https://img.shields.io/badge/Material%203-Dark%20Obsidian%20Vault-10D394?style=for-the-badge&logo=materialdesign&logoColor=white)
 ![MVVM UDF](https://img.shields.io/badge/Architecture-MVVM%20%2B%20UDF-0EA5E9?style=for-the-badge)
 ![Navigation Compose](https://img.shields.io/badge/Navigation%20Compose-2.9.6-1D4ED8?style=for-the-badge)
 
@@ -72,9 +72,10 @@ All scanning layers execute locally in memory-bounded IO parallelism (`Semaphore
 ## 🧹 Storage & Optimizer Hub
 
 - **Storage Breakdown Donut Chart (`StorageAnalyzer`, `StorageBreakdownDonutCard`)**: Combines `StorageStatsManager` (`StatFs` fallback) and per-app `UsageStats` to visualize Free, Apps & Data, App Caches, Reclaimable Junk, and Media/Other capacity.
-- **App Cache Inspector & Android Quick Clear (`StorageStatsManager` + `StorageManager.ACTION_CLEAR_APP_CACHE`)**:
-  - Uses `StorageStatsManager` (with Usage Access disclosure) to measure total and per-app cache footprints.
-  - Offers one-tap **Android Quick Clear** (`StorageManager.ACTION_CLEAR_APP_CACHE` on Android 11+, verifying `MANAGE_EXTERNAL_STORAGE` first via an explicit rationale flow) alongside direct per-app System App Info shortcuts—requiring zero Developer Options, zero root, zero external apps, and zero `BIND_ACCESSIBILITY_SERVICE`.
+- **One-Tap Cache Assistant (`CacheCleanerAccessibilityService`, `CacheCleanerCoordinator`) + Android Quick Clear**:
+  - Uses `StorageStatsManager` (with Usage Access disclosure) to measure total and per-app cache footprints with per-app selection checkboxes.
+  - Runs user-consented automated `Clear cache` clicks across AOSP, Samsung OneUI, ColorOS, and **Xiaomi MIUI/HyperOS** (`com.miui.securitycenter` two-step chooser sheets & multi-window popup layers) with direct-clear state checks, strict danger-label exclusion (never touches `Clear data` or `Clear all data`), computing grace periods, and per-app watchdogs so cleanups never stall.
+  - Also includes **Android 11+ Quick Clear** (`StorageManager.ACTION_CLEAR_APP_CACHE`) and direct per-app System App Info links.
 - **Junk Cleaner (`JunkScanner`, `JunkCategorizer`)**: Obsolete APKs, `.tmp`/`.log`/`.bak` artifacts, `.thumbnails`, and bottom-up empty folders.
 - **Duplicate File Finder (`DuplicateFileScanner`)**: Three-stage pipeline (file size grouping → 16 KB head+tail partial hash → full SHA-256 verification) preserving the oldest copy cleanly.
 - **Large File Explorer (`LargeFileScanner`)**: Surfaces files `>= 25 MB` filterable by Video, APKs & Archives, Documents, and Audio.
@@ -85,15 +86,15 @@ All scanning layers execute locally in memory-bounded IO parallelism (`Semaphore
 
 ## 🏗️ Architecture & UI
 
-Cyphora uses a four-tab layout (**Overview**, **Security**, **Storage**, **Settings**) designed around calm matte-carbon / daylight-alabaster surfaces, hairline structural dividers, tabular numerals (`tnum`), adaptive tablet `NavigationRail`, and a bespoke monolithic geometric brand mark:
+Cyphora uses a four-tab **Dark Obsidian Vault** layout (**Overview**, **Security**, **Storage**, **Settings**) with a 2x2 Quick Actions grid, segmented storage breakdown meter, matte obsidian charcoal surfaces, Emerald & Cyan accents, tabular numerals (`tnum`), adaptive tablet `NavigationRail`, and a faceted monolithic Vault-Shield adaptive icon:
 
 ```text
 com.shieldguard.app
 ├── domain/        # Models, repository contracts, HealthScore + Scan + Optimizer use cases
 ├── data/          # Room (Whitelist, ScanHistory), DataStore prefs, ECDSA verifier, YARA/ML/Storage scanners
 ├── di/            # Hilt modules (@IoDispatcher/@DefaultDispatcher, Room, WorkManager)
-├── worker/        # ProtectionService, PackageAddedReceiver, BootReceiver, PeriodicScanWorker, Notifications
-└── ui/            # Tactile Carbon/Light Material 3 theme, HealthGauge, StorageDonutChart, Navigation & Screens
+├── worker/        # CacheCleanerCoordinator, CacheCleanerAccessibilityService, ProtectionService, Workers
+└── ui/            # Dark Obsidian Vault Material 3 theme, HealthGauge, StorageDonutChart, Navigation & Screens
 ```
 
 ---
@@ -107,28 +108,29 @@ Cyphora sends **zero telemetry, declares zero `INTERNET` or `ACCESS_WIFI_STATE` 
 ## 🚀 Build & Run
 
 ```bash
-# Install debug build directly from project root
+# Install R8-minified release build directly from project root
 adb install -r Cyphora.apk
 
-# Build debug APK (copies output to ./Cyphora.apk)
-./gradlew assembleDebug
+# Build signed & R8-shrunk release APK (copies output to ./Cyphora.apk)
+./gradlew assembleRelease
 
-# Run all 38 unit tests across 12 suites
+# Run all 42 unit tests across 13 suites
 ./gradlew testDebugUnitTest
 
 # Run Android Lint checks (0 errors)
 ./gradlew lintDebug
 
-# Build R8-minified & shrunk release APK
-./gradlew assembleRelease
+# Build debug APK
+./gradlew assembleDebug
 ```
 
 ---
 
 ## 🧪 Verification & Testing
 
-- **`./gradlew testDebugUnitTest`**: **38 / 38 unit tests passed (0 failed, 0 skipped)** across 12 test suites:
-  - `AppCacheViewModelTest` (3) — usage/storage access state tracking, native `ACTION_CLEAR_APP_CACHE` freed-byte accounting, dismissed/canceled banner handling and reset
+- **`./gradlew testDebugUnitTest`**: **42 / 42 unit tests passed (0 failed, 0 skipped)** across 13 test suites:
+  - `CacheCleanerCoordinatorTest` (4) — Clear Cache matching, Storage entry heuristics, MIUI two-step `Clear data` trigger guards, and confirmation-label safety
+  - `AppCacheViewModelTest` (3) — usage/storage access state, per-app cache selection toggling, `ACTION_CLEAR_APP_CACHE` reclaimed-byte accounting, cancel & banner state
   - `SignedThreatBundleVerifierTest` (3) — valid ECDSA P-256 bundled signature verification, payload tamper rejection, monotonic anti-rollback enforcement
   - `YaraRuleEngineTest` (3) — hex wildcard ELF detection, UTF-16LE AXML manifest strings, `ALL` regex+text DEX/ZIP rule matching, and `256 KB` streaming chunk-boundary overlap verification
   - `MalwareMlClassifierTest` (2) — low false-positive rate on Play Store apps, CRITICAL scoring & attribution ordering on trojan feature vectors
@@ -136,14 +138,14 @@ adb install -r Cyphora.apk
   - `DuplicateAndStorageScannersTest` (3) — size + quick-partial + full-SHA-256 duplicate deduplication, large file filtering, WhatsApp/Telegram category classification
   - `CalculateHealthScoreUseCaseTest` (5), `HashCalculatorTest` (4), `SafeFileDeleterTest` (3), `AppDatabaseDaoTest` (2), `JunkCategorizerTest` (2), `ThreatSignatureMatcherTest` (1)
 - **`./gradlew lintDebug`**: **0 errors**.
-- **`./gradlew assembleDebug`** & **`./gradlew assembleRelease`**: **BUILD SUCCESSFUL** with `R8` minification and `Cyphora.apk` exported to project root.
+- **`./gradlew assembleDebug`** & **`./gradlew assembleRelease`**: **BUILD SUCCESSFUL** with `R8` minification + resource shrinking, signed with v2 release certificate (`Cyphora Vault`), and exported to `./Cyphora.apk` (~`1.85 MB`).
 
 ---
 
 ## ⚠️ Platform Limitations & Disclosures
 
 - **Seed Threat Bundle**: `app/src/main/assets/threat_bundle.json` provides a signed offline seed database, YARA rules, and local ML model (including standard EICAR test signatures). Users can import newer signed `.json` bundles manually from local storage; no cloud lookups are performed.
-- **Third-Party App Caches**: Unprivileged Android apps cannot directly unlink private caches of other apps. Cyphora uses Android 11+ native **`StorageManager.ACTION_CLEAR_APP_CACHE`** (`MANAGE_EXTERNAL_STORAGE` required) alongside per-app System App Info links. Because it triggers an OS-controlled confirmation prompt, Android itself decides which inactive/eligible caches to reclaim, while `BIND_ACCESSIBILITY_SERVICE`, Wireless ADB, and Shizuku are intentionally excluded.
-- **Google Play Protect & Sideloading**: Cyphora does not declare any Play Protect Enhanced Fraud Protection trigger permissions (`BIND_ACCESSIBILITY_SERVICE`, `READ_SMS`, `RECEIVE_SMS`, `BIND_NOTIFICATION_LISTENER_SERVICE`). Note that sideloading a debug-signed APK (`Cyphora.apk`) from outside Google Play can still prompt standard unknown-source / unverified-developer verification on strict devices; installing via `adb install -r Cyphora.apk` or publishing a release-signed build with Google Play permitted-use declarations avoids generic sideload prompts.
+- **Third-Party App Caches**: Unprivileged Android apps cannot directly unlink private caches of other apps. Cyphora automates user-consented `Clear cache` taps through `CacheCleanerAccessibilityService` alongside Android 11+ `StorageManager.ACTION_CLEAR_APP_CACHE` and App Info links.
+- **Google Play Protect & Sideloading**: Because `Cyphora.apk` declares `BIND_ACCESSIBILITY_SERVICE` for automated per-app cache clearing, Android's **Google Play Protect Enhanced Fraud Protection** may block sideloading it from mobile browsers or file managers (`"App blocked to protect your device"`). Install via `adb install -r Cyphora.apk` or temporarily pause Play Protect scanning during local installation.
 - **Device Administrators & Notification Listeners**: Android requires user confirmation in system settings (`ACTION_SECURITY_SETTINGS` / `ACTION_NOTIFICATION_LISTENER_SETTINGS`) to revoke elevated privileges held by other packages.
-- **Play Console Declarations**: `QUERY_ALL_PACKAGES` and `MANAGE_EXTERNAL_STORAGE` require Google Play permitted-use declarations for device security auditing and file management utilities.
+- **Play Console Declarations**: `QUERY_ALL_PACKAGES`, `MANAGE_EXTERNAL_STORAGE`, and `BIND_ACCESSIBILITY_SERVICE` require Google Play permitted-use declarations for antivirus, file-management, and user-assisted automation apps.
