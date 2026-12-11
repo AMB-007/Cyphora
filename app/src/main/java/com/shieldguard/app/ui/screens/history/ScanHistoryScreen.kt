@@ -10,21 +10,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -40,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,6 +55,7 @@ fun ScanHistoryScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val semantics = LocalCyphoraColors.current
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showClearDialog) {
@@ -91,12 +91,10 @@ fun ScanHistoryScreen(
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            OutlinedCard(
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, LocalCyphoraColors.current.hairline),
-                colors = CardDefaults.outlinedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                ),
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, semantics.hairline),
+                color = MaterialTheme.colorScheme.surface,
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -104,7 +102,7 @@ fun ScanHistoryScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.history_empty_title),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     )
                     Text(
                         text = stringResource(R.string.history_empty_body),
@@ -128,7 +126,7 @@ fun ScanHistoryScreen(
                 horizontalArrangement = Arrangement.End,
             ) {
                 TextButton(onClick = { showClearDialog = true }) {
-                    Icon(imageVector = Icons.Rounded.DeleteSweep, contentDescription = null)
+                    Icon(imageVector = Icons.Outlined.DeleteSweep, contentDescription = null)
                     Text(
                         text = stringResource(R.string.history_clear_all),
                         modifier = Modifier.padding(start = 6.dp),
@@ -137,10 +135,10 @@ fun ScanHistoryScreen(
             }
         }
 
-        items(
+        itemsIndexed(
             items = state.records,
-            key = { it.id },
-        ) { record ->
+            key = { index, item -> "${index}_${item.id}" },
+        ) { _, record ->
             val dismissState = rememberSwipeToDismissBoxState()
             LaunchedEffect(dismissState.currentValue) {
                 if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
@@ -159,7 +157,7 @@ fun ScanHistoryScreen(
                         contentAlignment = Alignment.CenterEnd,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Delete,
+                            imageVector = Icons.Outlined.Delete,
                             contentDescription = stringResource(R.string.action_remove),
                             tint = MaterialTheme.colorScheme.error,
                         )
@@ -173,12 +171,16 @@ fun ScanHistoryScreen(
                     ScanType.SCHEDULED_SCAN -> stringResource(R.string.scan_type_scheduled)
                     ScanType.REALTIME_PACKAGE -> stringResource(R.string.scan_type_realtime)
                 }
-                OutlinedCard(
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, LocalCyphoraColors.current.hairline),
-                    colors = CardDefaults.outlinedCardColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ),
+                val scoreColor = when {
+                    record.score >= 80 -> semantics.healthy
+                    record.score >= 50 -> semantics.attention
+                    else -> semantics.critical
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, semantics.hairline),
+                    color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -194,11 +196,11 @@ fun ScanHistoryScreen(
                         ) {
                             Text(
                                 text = typeLabel,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                             )
                             Text(
                                 text = formatDateTime(record.timestamp),
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
@@ -217,7 +219,7 @@ fun ScanHistoryScreen(
                                         formatBytes(context, record.junkBytesCleaned),
                                     ),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = semantics.healthy,
                                 )
                             }
                         }
@@ -225,20 +227,20 @@ fun ScanHistoryScreen(
                             horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            AssistChip(
-                                onClick = {},
-                                label = {
-                                    Text(
-                                        text = stringResource(
-                                            R.string.history_score_chip,
-                                            record.score,
-                                        ),
-                                    )
-                                },
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = scoreColor.copy(alpha = 0.14f),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.history_score_chip, record.score),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = scoreColor,
+                                )
+                            }
                             IconButton(onClick = { viewModel.deleteItem(record.id) }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Delete,
+                                    imageVector = Icons.Outlined.Delete,
                                     contentDescription = stringResource(R.string.action_remove),
                                 )
                             }

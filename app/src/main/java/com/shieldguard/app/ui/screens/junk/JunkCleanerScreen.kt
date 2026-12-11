@@ -87,6 +87,7 @@ import com.shieldguard.app.domain.model.JunkScanState
 import com.shieldguard.app.ui.components.PermissionRationaleDialog
 import com.shieldguard.app.ui.components.formatBytes
 import com.shieldguard.app.ui.components.openAppInfoSettings
+import com.shieldguard.app.ui.theme.LocalCyphoraColors
 
 @Composable
 fun JunkCleanerScreen(
@@ -230,12 +231,10 @@ fun JunkCleanerScreen(
         ) {
             if (!state.hasStorageAccess) {
                 item(key = "storage_perm") {
-                    OutlinedCard(
-                        shape = RoundedCornerShape(20.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        colors = CardDefaults.outlinedCardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, LocalCyphoraColors.current.hairline),
+                        color = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -265,14 +264,14 @@ fun JunkCleanerScreen(
                                 )
                                 FilledTonalButton(
                                     onClick = { openAppInfoSettings(context, context.packageName) },
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                 ) {
                                     Text(text = stringResource(R.string.action_open_settings))
                                 }
                             } else {
                                 Button(
                                     onClick = { showRationaleDialog = true },
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.FolderOpen,
@@ -314,6 +313,7 @@ fun JunkCleanerScreen(
                                 LinearProgressIndicator(
                                     progress = { scanning.progress.coerceIn(0f, 1f) },
                                     modifier = Modifier.fillMaxWidth(),
+                                    strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
                                 )
                                 Text(
                                     text = scanning.currentPath,
@@ -375,7 +375,10 @@ fun JunkCleanerScreen(
                                 text = stringResource(R.string.junk_deleting_progress, state.selectedCount),
                                 style = MaterialTheme.typography.titleMedium,
                             )
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth(),
+                                strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
+                            )
                         }
                     }
                 }
